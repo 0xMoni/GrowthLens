@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrowthLens Dashboard</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10); --wash: #f1f1f1;
+  --s1: #257de0; --s2: #f47230; --muted: #c2c2c2; --good: #006c10; --bad: #c62f30;
+  --seq-100:#cce3fd; --seq-200:#9dc8f7; --seq-300:#6aabf1; --seq-400:#338ced; --seq-500:#2370cd; --seq-600:#1757ac; --seq-700:#0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --wash: #232323;
+    --s1: #338ced; --s2: #e76624; --muted: #555555; --good: #53c556; --bad: #eb6263;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --wash: #232323;
+  --s1: #338ced; --s2: #e76624; --muted: #555555; --good: #53c556; --bad: #eb6263;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+.sub { color: var(--ink-2); margin: 2px 0 0; }
+.badge { font-size: 12px; color: var(--ink-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: var(--surface); }
+nav { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--grid); margin-bottom: 20px; }
+nav button { appearance: none; border: 0; background: none; color: var(--ink-2); font: inherit; font-weight: 550;
+  padding: 10px 12px; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+nav button:hover { color: var(--ink); }
+nav button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.page { display: none; } .page.on { display: block; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; grid-column: span 12; }
+.w6 { grid-column: span 6; } .w4 { grid-column: span 4; } .w8 { grid-column: span 8; }
+@media (max-width: 880px) { .w6, .w4, .w8 { grid-column: span 12; } }
+.card h2 { font-size: 15px; margin: 0; font-weight: 620; }
+.card .desc { color: var(--ink-2); margin: 2px 0 12px; font-size: 13px; }
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .l { color: var(--ink-2); font-size: 13px; }
+.tile .v { font-size: 26px; font-weight: 620; margin-top: 2px; letter-spacing: -0.01em; }
+.tile .n { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+.tile.hero .v { font-size: 48px; line-height: 1.05; }
+.insight { background: var(--wash); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; }
+.insight h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); font-weight: 600; }
+.insight ul { margin: 0; padding-left: 18px; } .insight li { margin: 3px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--ink-2); font-size: 12px; margin: -4px 0 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.legend span.line::before { height: 2px; vertical-align: 3px; border-radius: 1px; width: 14px; }
+.row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.row > div { flex: 1 1 auto; min-width: 0; }
+.row select { flex: none; }
+select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; }
+.chart { width: 100%; position: relative; }
+svg text { font-family: inherit; }
+.tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lab { fill: var(--ink); font-size: 12px; }
+.val { fill: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+details { margin-top: 10px; } summary { cursor: pointer; color: var(--ink-2); font-size: 12px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink-2); font-weight: 550; }
+td.neg { color: var(--bad); } td.pos { color: var(--good); }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); max-width: 260px; }
+#tip b { font-weight: 600; } #tip .k { color: var(--ink-2); }
+footer { color: var(--ink-2); font-size: 12px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>GrowthLens · Dating App Growth Analytics</h1>
+      <p class="sub">Acquisition, funnel, engagement, retention and revenue · installs 1 Jun – 27 Nov 2026</p>
+    </div>
+    <span class="badge">Synthetic data · portfolio project</span>
+  </header>
+  <nav role="tablist" aria-label="Dashboard pages">
+    <button role="tab" data-p="overview" aria-selected="true">Executive overview</button>
+    <button role="tab" data-p="marketing" aria-selected="false">Marketing</button>
+    <button role="tab" data-p="engagement" aria-selected="false">Engagement</button>
+    <button role="tab" data-p="retention" aria-selected="false">Retention &amp; churn</button>
+    <button role="tab" data-p="revenue" aria-selected="false">Revenue</button>
+  </nav>
+
+  <section class="page on" id="overview">
+    <div class="tiles" id="kpis"></div>
+    <div class="insight"><h3>What this means</h3><ul>
+      <li>Marketing pays back overall (ROAS <b id="i-roas"></b>), but the average hides big differences between channels. See the Marketing tab.</li>
+      <li>The two biggest losses happen before a user ever matches: <b id="i-reg"></b> installs never register and <b id="i-prof"></b> more never complete a profile.</li>
+      <li>Matches in the first week are the strongest predictor of paying. See Retention &amp; churn.</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card w6"><h2>Conversion funnel</h2><p class="desc">Users reaching each stage, as a % of installs</p><div class="chart" id="c-funnel"></div></div>
+      <div class="card w6"><h2>Installs by month</h2><p class="desc">November runs to 27 Nov, so it is a partial month</p><div class="chart" id="c-installs"></div></div>
+    </div>
+  </section>
+
+  <section class="page" id="marketing">
+    <div class="insight"><h3>What this means</h3><ul>
+      <li><b>Referral</b> returns about 3× its spend. <b>Others</b> (FB, YouTube, Snap, affiliates) returns only about 0.4×: it loses ~60 paise per rupee.</li>
+      <li>Moving half of the Others budget into referral is worth roughly <b>+₹6.8 L</b>, even assuming referral returns halve at the higher spend.</li>
+      <li>On Google, intent keywords (MarriageMinded 1.57×) beat the broad Android install campaign (0.89×).</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card w6"><h2>ROAS by channel</h2><p class="desc">Revenue to date ÷ spend. Organic has no spend, so it isn't shown.</p><div class="legend"><span style="--c:var(--s1)">At or above break-even (1.0×)</span><span style="--c:var(--muted)">Below break-even</span></div><div class="chart" id="c-roas-ch"></div></div>
+      <div class="card w6"><h2>Cost per paying user by channel</h2><p class="desc">Spend ÷ users who subscribed</p><div class="chart" id="c-cpp"></div></div>
+      <div class="card"><h2>ROAS by campaign</h2><p class="desc">All 15 paid campaigns, ranked</p><div class="legend"><span style="--c:var(--s1)">At or above break-even (1.0×)</span><span style="--c:var(--muted)">Below break-even</span></div><div class="chart" id="c-roas-camp"></div></div>
+    </div>
+  </section>
+
+  <section class="page" id="engagement">
+    <div class="tiles" id="eng-tiles"></div>
+    <div class="insight"><h3>What this means</h3><ul>
+      <li>Daily active users grew about 5× between June and November, and stickiness (DAU ÷ MAU) rose to <b id="i-stick"></b>.</li>
+      <li>Tier-2 cities get about 25% fewer matches per active day than tier-1 cities. That points to too few local users to match with (a liquidity problem), not low demand. Concentrate spend in two cities at a time.</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card"><h2>Daily active users</h2><p class="desc">Daily count, with the 7-day rolling average</p><div class="legend"><span class="line" style="--c:var(--s1)">7-day average</span><span class="line" style="--c:var(--muted)">Daily</span></div><div class="chart" id="c-dau"></div></div>
+      <div class="card w6"><h2>Stickiness by month</h2><p class="desc">Average DAU ÷ MAU</p><div class="chart" id="c-stick"></div></div>
+      <div class="card w6"><h2>Matches per active day by city</h2><p class="desc">How easily users in each city find matches</p><div class="legend"><span style="--c:var(--s1)">Tier 1</span><span style="--c:var(--s2)">Tier 2</span></div><div class="chart" id="c-city-match"></div></div>
+    </div>
+  </section>
+
+  <section class="page" id="retention">
+    <div class="tiles" id="ret-tiles"></div>
+    <div class="insight"><h3>What this means</h3><ul>
+      <li>Users with <b>no matches</b> in week one convert at about 1%. Users with <b>11+</b> convert at about 29%. 21% of registered users get no match in their first week: boost new profiles for 72 hours.</li>
+      <li>Retention is the same across every monthly cohort, so the bigger festive campaigns did not bring in worse users.</li>
+      <li>Paid users churn at about half the rate of free users, so protecting renewals matters.</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card"><h2>Cohort retention</h2><p class="desc">% of each install-month cohort active in each week after install. Blank cells are weeks not yet observed for the whole cohort; the November cohort is too new to show.</p><div class="chart" id="c-cohort"></div></div>
+      <div class="card w6"><div class="row"><div><h2>Paid conversion by segment</h2><p class="desc">% of registered users who subscribed</p></div><select id="sel-drv" aria-label="Segment by"></select></div><div class="chart" id="c-drivers"></div></div>
+      <div class="card w6"><div class="row"><div><h2>Churn rate by segment</h2><p class="desc">Inactive for 14+ days, among registered users who installed 30+ days ago</p></div><select id="sel-churn" aria-label="Segment by"></select></div><div class="chart" id="c-churn"></div></div>
+    </div>
+  </section>
+
+  <section class="page" id="revenue">
+    <div class="tiles" id="rev-tiles"></div>
+    <div class="insight"><h3>What this means</h3><ul>
+      <li>Renewals now bring in about <b id="i-renew"></b> a month and are growing every month.</li>
+      <li>The 1-month plan renews about half the time, which makes renewal the right moment to offer a discounted 3-month plan.</li>
+      <li>Tier-2 ARPU is about 40% below tier 1, which follows directly from the weaker match rates.</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card w8"><h2>Revenue by month</h2><p class="desc">Revenue booked in the month, split into new subscribers and renewals (₹ lakh)</p><div class="legend"><span style="--c:var(--s1)">New subscribers</span><span style="--c:var(--s2)">Renewals</span></div><div class="chart" id="c-rev-month"></div></div>
+      <div class="card w4"><h2>Revenue by plan</h2><p class="desc">Share of revenue to date</p><div class="chart" id="c-plan"></div></div>
+      <div class="card"><h2>ARPU by city</h2><p class="desc">Revenue to date ÷ installs</p><div class="legend"><span style="--c:var(--s1)">Tier 1</span><span style="--c:var(--s2)">Tier 2</span></div><div class="chart" id="c-city-arpu"></div></div>
+    </div>
+  </section>
+
+  <footer>Synthetic data generated for a portfolio project. It does not represent any real company or its users. Every figure comes from the SQL queries in <code>sql/analysis/</code>.</footer>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const D = {"01_executive_kpis":[{"installs":50000,"registrations":38626,"paid_subscribers":3411,"paid_conversion_pct":6.82,"marketing_spend_inr":5735100.0,"blended_cac_inr":114.7,"paid_channel_cac_inr":143.5,"revenue_inr":7172927.0,"roas":1.25,"arpu_inr":143.5,"arppu_inr":2102.9,"d1_retention_pct":36.3,"d7_retention_pct":29.2,"d30_retention_pct":14.2}],"02_conversion_funnel":[{"step":1,"stage":"App installs","users":50000,"pct_of_installs":100.0,"step_conversion_pct":null,"users_lost":null},{"step":2,"stage":"Registrations","users":38626,"pct_of_installs":77.3,"step_conversion_pct":77.3,"users_lost":11374.0},{"step":3,"stage":"Profile completed","users":29842,"pct_of_installs":59.7,"step_conversion_pct":77.3,"users_lost":8784.0},{"step":4,"stage":"Got first match","users":28178,"pct_of_installs":56.4,"step_conversion_pct":94.4,"users_lost":1664.0},{"step":5,"stage":"Week-1 active","users":26761,"pct_of_installs":53.5,"step_conversion_pct":95.0,"users_lost":1417.0},{"step":6,"stage":"Paid subscribers","users":3411,"pct_of_installs":6.8,"step_conversion_pct":12.7,"users_lost":23350.0}],"03_channel_performance":[{"channel":"Google","installs":11062,"share_of_installs_pct":22.1,"spend_inr":1860500.0,"cac_inr":168.2,"registration_pct":83.4,"payers":995,"paid_conversion_pct":8.99,"cost_per_payer_inr":1870.0,"revenue_inr":2101749.0,"arpu_inr":190.0,"roas":1.13,"d30_retention_pct":16.3},{"channel":"Instagram","installs":16925,"share_of_installs_pct":33.9,"spend_inr":2309300.0,"cac_inr":136.4,"registration_pct":71.9,"payers":907,"paid_conversion_pct":5.36,"cost_per_payer_inr":2546.0,"revenue_inr":1918259.0,"arpu_inr":113.3,"roas":0.83,"d30_retention_pct":11.2},{"channel":"Organic","installs":10043,"share_of_installs_pct":20.1,"spend_inr":0.0,"cac_inr":0.0,"registration_pct":80.5,"payers":757,"paid_conversion_pct":7.54,"cost_per_payer_inr":0.0,"revenue_inr":1586054.0,"arpu_inr":157.9,"roas":null,"d30_retention_pct":16.5},{"channel":"Referral","installs":5925,"share_of_installs_pct":11.8,"spend_inr":367600.0,"cac_inr":62.0,"registration_pct":87.7,"payers":544,"paid_conversion_pct":9.18,"cost_per_payer_inr":676.0,"revenue_inr":1122853.0,"arpu_inr":189.5,"roas":3.05,"d30_retention_pct":21.3},{"channel":"Others","installs":6045,"share_of_installs_pct":12.1,"spend_inr":1197700.0,"cac_inr":198.1,"registration_pct":65.3,"payers":208,"paid_conversion_pct":3.44,"cost_per_payer_inr":5758.0,"revenue_inr":444012.0,"arpu_inr":73.5,"roas":0.37,"d30_retention_pct":7.8}],"04_campaign_performance":[{"channel":"Referral","campaign_name":"REF_GiveGet_Intro","start_date":"2026-06-01","end_date":"2026-11-27","spend_inr":304000.0,"installs":5130,"cac_inr":59.3,"payers":468,"paid_conversion_pct":9.12,"cost_per_payer_inr":650.0,"revenue_inr":989538.0,"roas":3.26,"roas_rank_in_channel":1,"roas_rank_overall":1},{"channel":"Referral","campaign_name":"REF_Festive_Bonus","start_date":"2026-10-15","end_date":"2026-11-15","spend_inr":63600.0,"installs":795,"cac_inr":80.0,"payers":76,"paid_conversion_pct":9.56,"cost_per_payer_inr":837.0,"revenue_inr":133315.0,"roas":2.1,"roas_rank_in_channel":2,"roas_rank_overall":2},{"channel":"Google","campaign_name":"GS_MarriageMinded","start_date":"2026-08-03","end_date":"2026-10-30","spend_inr":262500.0,"installs":1904,"cac_inr":137.9,"payers":195,"paid_conversion_pct":10.24,"cost_per_payer_inr":1346.0,"revenue_inr":411139.0,"roas":1.57,"roas_rank_in_channel":1,"roas_rank_overall":3},{"channel":"Google","campaign_name":"GS_Generic_DatingApp","start_date":"2026-06-25","end_date":"2026-08-04","spend_inr":100900.0,"installs":671,"cac_inr":150.4,"payers":55,"paid_conversion_pct":8.2,"cost_per_payer_inr":1835.0,"revenue_inr":132910.0,"roas":1.32,"roas_rank_in_channel":2,"roas_rank_overall":4},{"channel":"Google","campaign_name":"GS_Brand_Search","start_date":"2026-06-01","end_date":"2026-11-27","spend_inr":644800.0,"installs":4303,"cac_inr":149.8,"payers":377,"paid_conversion_pct":8.76,"cost_per_payer_inr":1710.0,"revenue_inr":798193.0,"roas":1.24,"roas_rank_in_channel":3,"roas_rank_overall":5},{"channel":"Instagram","campaign_name":"IG_Influencer_Collab","start_date":"2026-07-22","end_date":"2026-10-12","spend_inr":232600.0,"installs":2304,"cac_inr":101.0,"payers":120,"paid_conversion_pct":5.21,"cost_per_payer_inr":1938.0,"revenue_inr":270427.0,"roas":1.16,"roas_rank_in_channel":1,"roas_rank_overall":6},{"channel":"Instagram","campaign_name":"IG_Reels_Monsoon","start_date":"2026-06-11","end_date":"2026-08-27","spend_inr":347800.0,"installs":2387,"cac_inr":145.7,"payers":142,"paid_conversion_pct":5.95,"cost_per_payer_inr":2449.0,"revenue_inr":349579.0,"roas":1.01,"roas_rank_in_channel":2,"roas_rank_overall":7},{"channel":"Google","campaign_name":"UAC_Android_Install","start_date":"2026-06-01","end_date":"2026-11-27","spend_inr":852300.0,"installs":4184,"cac_inr":203.7,"payers":368,"paid_conversion_pct":8.8,"cost_per_payer_inr":2316.0,"revenue_inr":759507.0,"roas":0.89,"roas_rank_in_channel":4,"roas_rank_overall":8},{"channel":"Instagram","campaign_name":"IG_Reels_Weekend","start_date":"2026-06-01","end_date":"2026-11-27","spend_inr":1166800.0,"installs":8197,"cac_inr":142.3,"payers":433,"paid_conversion_pct":5.28,"cost_per_payer_inr":2695.0,"revenue_inr":880527.0,"roas":0.75,"roas_rank_in_channel":3,"roas_rank_overall":9},{"channel":"Instagram","campaign_name":"IG_Diwali_Love","start_date":"2026-10-10","end_date":"2026-11-12","spend_inr":305300.0,"installs":2262,"cac_inr":135.0,"payers":118,"paid_conversion_pct":5.22,"cost_per_payer_inr":2587.0,"revenue_inr":228167.0,"roas":0.75,"roas_rank_in_channel":4,"roas_rank_overall":10},{"channel":"Instagram","campaign_name":"IG_Stories_SeriousDating","start_date":"2026-08-18","end_date":"2026-10-16","spend_inr":256800.0,"installs":1775,"cac_inr":144.7,"payers":94,"paid_conversion_pct":5.3,"cost_per_payer_inr":2732.0,"revenue_inr":189559.0,"roas":0.74,"roas_rank_in_channel":5,"roas_rank_overall":11},{"channel":"Others","campaign_name":"YT_PreRoll","start_date":"2026-08-01","end_date":"2026-09-12","spend_inr":192700.0,"installs":1082,"cac_inr":178.1,"payers":37,"paid_conversion_pct":3.42,"cost_per_payer_inr":5208.0,"revenue_inr":84345.0,"roas":0.44,"roas_rank_in_channel":1,"roas_rank_overall":12},{"channel":"Others","campaign_name":"Snap_Lens_Test","start_date":"2026-09-09","end_date":"2026-11-07","spend_inr":311500.0,"installs":1622,"cac_inr":192.0,"payers":61,"paid_conversion_pct":3.76,"cost_per_payer_inr":5107.0,"revenue_inr":120127.0,"roas":0.39,"roas_rank_in_channel":2,"roas_rank_overall":13},{"channel":"Others","campaign_name":"Affiliate_Network","start_date":"2026-07-31","end_date":"2026-09-24","spend_inr":288000.0,"installs":1257,"cac_inr":229.1,"payers":42,"paid_conversion_pct":3.34,"cost_per_payer_inr":6857.0,"revenue_inr":104526.0,"roas":0.36,"roas_rank_in_channel":3,"roas_rank_overall":14},{"channel":"Others","campaign_name":"FB_Lookalike","start_date":"2026-08-26","end_date":"2026-11-12","spend_inr":405500.0,"installs":2084,"cac_inr":194.6,"payers":68,"paid_conversion_pct":3.26,"cost_per_payer_inr":5963.0,"revenue_inr":135014.0,"roas":0.33,"roas_rank_in_channel":4,"roas_rank_overall":15}],"05_cohort_retention":[{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":0,"retention_pct":76.3},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":1,"retention_pct":50.3},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":2,"retention_pct":37.6},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":3,"retention_pct":29.1},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":4,"retention_pct":23.2},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":5,"retention_pct":18.6},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":6,"retention_pct":15.5},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":7,"retention_pct":12.8},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":8,"retention_pct":10.6},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":9,"retention_pct":8.8},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":10,"retention_pct":7.6},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":11,"retention_pct":6.4},{"cohort_month":"2026-06-01","cohort_size":5736,"week_number":12,"retention_pct":5.5},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":0,"retention_pct":77.8},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":1,"retention_pct":51.4},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":2,"retention_pct":38.8},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":3,"retention_pct":30.8},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":4,"retention_pct":24.0},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":5,"retention_pct":19.3},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":6,"retention_pct":15.6},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":7,"retention_pct":12.7},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":8,"retention_pct":10.2},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":9,"retention_pct":8.4},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":10,"retention_pct":7.1},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":11,"retention_pct":5.8},{"cohort_month":"2026-07-01","cohort_size":6840,"week_number":12,"retention_pct":4.8},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":0,"retention_pct":77.8},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":1,"retention_pct":50.8},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":2,"retention_pct":39.4},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":3,"retention_pct":30.2},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":4,"retention_pct":23.7},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":5,"retention_pct":19.3},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":6,"retention_pct":15.8},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":7,"retention_pct":12.9},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":8,"retention_pct":10.8},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":9,"retention_pct":9.1},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":10,"retention_pct":7.5},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":11,"retention_pct":6.1},{"cohort_month":"2026-08-01","cohort_size":7623,"week_number":12,"retention_pct":null},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":0,"retention_pct":77.1},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":1,"retention_pct":50.5},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":2,"retention_pct":38.4},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":3,"retention_pct":29.5},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":4,"retention_pct":23.3},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":5,"retention_pct":18.7},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":6,"retention_pct":15.3},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":7,"retention_pct":12.3},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":8,"retention_pct":null},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":9,"retention_pct":null},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":10,"retention_pct":null},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":11,"retention_pct":null},{"cohort_month":"2026-09-01","cohort_size":8231,"week_number":12,"retention_pct":null},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":0,"retention_pct":77.1},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":1,"retention_pct":51.0},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":2,"retention_pct":38.6},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":3,"retention_pct":30.3},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":4,"retention_pct":null},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":5,"retention_pct":null},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":6,"retention_pct":null},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":7,"retention_pct":null},{"cohort_month":"2026-10-01","cohort_size":11426,"week_number":8,"retention_pct":null},{"cohort_month":"2026-11-01","cohort_size":10144,"week_number":0,"retention_pct":null},{"cohort_month":"2026-11-01","cohort_size":10144,"week_number":1,"retention_pct":null},{"cohort_month":"2026-11-01","cohort_size":10144,"week_number":2,"retention_pct":null},{"cohort_month":"2026-11-01","cohort_size":10144,"week_number":3,"retention_pct":null}],"06_engagement_monthly":[{"month":"2026-06-01","mau":4378,"avg_dau":879.0,"stickiness_dau_mau_pct":20.1,"sessions_per_active_day":3.26,"minutes_per_active_day":27.3,"matches_per_active_day":1.79,"messages_per_match":3.54},{"month":"2026-07-01","mau":7607,"avg_dau":1920.0,"stickiness_dau_mau_pct":25.2,"sessions_per_active_day":3.3,"minutes_per_active_day":27.8,"matches_per_active_day":1.88,"messages_per_match":3.52},{"month":"2026-08-01","mau":9500,"avg_dau":2609.0,"stickiness_dau_mau_pct":27.5,"sessions_per_active_day":3.31,"minutes_per_active_day":27.7,"matches_per_active_day":1.99,"messages_per_match":3.5},{"month":"2026-09-01","mau":10685,"avg_dau":3072.0,"stickiness_dau_mau_pct":28.8,"sessions_per_active_day":3.33,"minutes_per_active_day":27.9,"matches_per_active_day":2.04,"messages_per_match":3.49},{"month":"2026-10-01","mau":13818,"avg_dau":3698.0,"stickiness_dau_mau_pct":26.8,"sessions_per_active_day":3.31,"minutes_per_active_day":27.7,"matches_per_active_day":2.03,"messages_per_match":3.5},{"month":"2026-11-01","mau":14500,"avg_dau":4590.0,"stickiness_dau_mau_pct":31.7,"sessions_per_active_day":3.31,"minutes_per_active_day":27.8,"matches_per_active_day":2.06,"messages_per_match":3.48}],"07_daily_active_users":[{"activity_date":"2026-06-01","dau":139,"dau_7d_avg":139.0},{"activity_date":"2026-06-02","dau":224,"dau_7d_avg":182.0},{"activity_date":"2026-06-03","dau":255,"dau_7d_avg":206.0},{"activity_date":"2026-06-04","dau":313,"dau_7d_avg":233.0},{"activity_date":"2026-06-05","dau":366,"dau_7d_avg":259.0},{"activity_date":"2026-06-06","dau":438,"dau_7d_avg":289.0},{"activity_date":"2026-06-07","dau":531,"dau_7d_avg":324.0},{"activity_date":"2026-06-08","dau":552,"dau_7d_avg":383.0},{"activity_date":"2026-06-09","dau":582,"dau_7d_avg":434.0},{"activity_date":"2026-06-10","dau":648,"dau_7d_avg":490.0},{"activity_date":"2026-06-11","dau":691,"dau_7d_avg":544.0},{"activity_date":"2026-06-12","dau":729,"dau_7d_avg":596.0},{"activity_date":"2026-06-13","dau":796,"dau_7d_avg":647.0},{"activity_date":"2026-06-14","dau":848,"dau_7d_avg":692.0},{"activity_date":"2026-06-15","dau":904,"dau_7d_avg":743.0},{"activity_date":"2026-06-16","dau":892,"dau_7d_avg":787.0},{"activity_date":"2026-06-17","dau":1000,"dau_7d_avg":837.0},{"activity_date":"2026-06-18","dau":1058,"dau_7d_avg":890.0},{"activity_date":"2026-06-19","dau":1063,"dau_7d_avg":937.0},{"activity_date":"2026-06-20","dau":1120,"dau_7d_avg":984.0},{"activity_date":"2026-06-21","dau":1180,"dau_7d_avg":1031.0},{"activity_date":"2026-06-22","dau":1200,"dau_7d_avg":1073.0},{"activity_date":"2026-06-23","dau":1217,"dau_7d_avg":1120.0},{"activity_date":"2026-06-24","dau":1244,"dau_7d_avg":1155.0},{"activity_date":"2026-06-25","dau":1275,"dau_7d_avg":1186.0},{"activity_date":"2026-06-26","dau":1318,"dau_7d_avg":1222.0},{"activity_date":"2026-06-27","dau":1387,"dau_7d_avg":1260.0},{"activity_date":"2026-06-28","dau":1444,"dau_7d_avg":1298.0},{"activity_date":"2026-06-29","dau":1473,"dau_7d_avg":1337.0},{"activity_date":"2026-06-30","dau":1480,"dau_7d_avg":1374.0},{"activity_date":"2026-07-01","dau":1487,"dau_7d_avg":1409.0},{"activity_date":"2026-07-02","dau":1506,"dau_7d_avg":1442.0},{"activity_date":"2026-07-03","dau":1518,"dau_7d_avg":1471.0},{"activity_date":"2026-07-04","dau":1554,"dau_7d_avg":1495.0},{"activity_date":"2026-07-05","dau":1661,"dau_7d_avg":1526.0},{"activity_date":"2026-07-06","dau":1665,"dau_7d_avg":1553.0},{"activity_date":"2026-07-07","dau":1641,"dau_7d_avg":1576.0},{"activity_date":"2026-07-08","dau":1696,"dau_7d_avg":1606.0},{"activity_date":"2026-07-09","dau":1706,"dau_7d_avg":1634.0},{"activity_date":"2026-07-10","dau":1752,"dau_7d_avg":1668.0},{"activity_date":"2026-07-11","dau":1840,"dau_7d_avg":1709.0},{"activity_date":"2026-07-12","dau":1866,"dau_7d_avg":1738.0},{"activity_date":"2026-07-13","dau":1957,"dau_7d_avg":1780.0},{"activity_date":"2026-07-14","dau":1873,"dau_7d_avg":1813.0},{"activity_date":"2026-07-15","dau":1905,"dau_7d_avg":1843.0},{"activity_date":"2026-07-16","dau":1925,"dau_7d_avg":1874.0},{"activity_date":"2026-07-17","dau":1947,"dau_7d_avg":1902.0},{"activity_date":"2026-07-18","dau":1942,"dau_7d_avg":1916.0},{"activity_date":"2026-07-19","dau":2055,"dau_7d_avg":1943.0},{"activity_date":"2026-07-20","dau":2030,"dau_7d_avg":1954.0},{"activity_date":"2026-07-21","dau":2074,"dau_7d_avg":1983.0},{"activity_date":"2026-07-22","dau":2114,"dau_7d_avg":2012.0},{"activity_date":"2026-07-23","dau":2091,"dau_7d_avg":2036.0},{"activity_date":"2026-07-24","dau":2040,"dau_7d_avg":2049.0},{"activity_date":"2026-07-25","dau":2183,"dau_7d_avg":2084.0},{"activity_date":"2026-07-26","dau":2222,"dau_7d_avg":2108.0},{"activity_date":"2026-07-27","dau":2218,"dau_7d_avg":2135.0},{"activity_date":"2026-07-28","dau":2250,"dau_7d_avg":2160.0},{"activity_date":"2026-07-29","dau":2270,"dau_7d_avg":2182.0},{"activity_date":"2026-07-30","dau":2230,"dau_7d_avg":2202.0},{"activity_date":"2026-07-31","dau":2315,"dau_7d_avg":2241.0},{"activity_date":"2026-08-01","dau":2359,"dau_7d_avg":2266.0},{"activity_date":"2026-08-02","dau":2351,"dau_7d_avg":2285.0},{"activity_date":"2026-08-03","dau":2431,"dau_7d_avg":2315.0},{"activity_date":"2026-08-04","dau":2401,"dau_7d_avg":2337.0},{"activity_date":"2026-08-05","dau":2448,"dau_7d_avg":2362.0},{"activity_date":"2026-08-06","dau":2442,"dau_7d_avg":2392.0},{"activity_date":"2026-08-07","dau":2495,"dau_7d_avg":2418.0},{"activity_date":"2026-08-08","dau":2495,"dau_7d_avg":2438.0},{"activity_date":"2026-08-09","dau":2530,"dau_7d_avg":2463.0},{"activity_date":"2026-08-10","dau":2492,"dau_7d_avg":2472.0},{"activity_date":"2026-08-11","dau":2558,"dau_7d_avg":2494.0},{"activity_date":"2026-08-12","dau":2573,"dau_7d_avg":2512.0},{"activity_date":"2026-08-13","dau":2560,"dau_7d_avg":2529.0},{"activity_date":"2026-08-14","dau":2561,"dau_7d_avg":2538.0},{"activity_date":"2026-08-15","dau":2586,"dau_7d_avg":2551.0},{"activity_date":"2026-08-16","dau":2657,"dau_7d_avg":2570.0},{"activity_date":"2026-08-17","dau":2668,"dau_7d_avg":2595.0},{"activity_date":"2026-08-18","dau":2684,"dau_7d_avg":2613.0},{"activity_date":"2026-08-19","dau":2647,"dau_7d_avg":2623.0},{"activity_date":"2026-08-20","dau":2637,"dau_7d_avg":2634.0},{"activity_date":"2026-08-21","dau":2654,"dau_7d_avg":2648.0},{"activity_date":"2026-08-22","dau":2741,"dau_7d_avg":2670.0},{"activity_date":"2026-08-23","dau":2767,"dau_7d_avg":2685.0},{"activity_date":"2026-08-24","dau":2717,"dau_7d_avg":2692.0},{"activity_date":"2026-08-25","dau":2752,"dau_7d_avg":2702.0},{"activity_date":"2026-08-26","dau":2716,"dau_7d_avg":2712.0},{"activity_date":"2026-08-27","dau":2736,"dau_7d_avg":2726.0},{"activity_date":"2026-08-28","dau":2717,"dau_7d_avg":2735.0},{"activity_date":"2026-08-29","dau":2723,"dau_7d_avg":2733.0},{"activity_date":"2026-08-30","dau":2868,"dau_7d_avg":2747.0},{"activity_date":"2026-08-31","dau":2920,"dau_7d_avg":2776.0},{"activity_date":"2026-09-01","dau":2916,"dau_7d_avg":2799.0},{"activity_date":"2026-09-02","dau":2914,"dau_7d_avg":2828.0},{"activity_date":"2026-09-03","dau":2846,"dau_7d_avg":2843.0},{"activity_date":"2026-09-04","dau":2940,"dau_7d_avg":2875.0},{"activity_date":"2026-09-05","dau":2943,"dau_7d_avg":2907.0},{"activity_date":"2026-09-06","dau":3051,"dau_7d_avg":2933.0},{"activity_date":"2026-09-07","dau":2950,"dau_7d_avg":2937.0},{"activity_date":"2026-09-08","dau":2954,"dau_7d_avg":2943.0},{"activity_date":"2026-09-09","dau":2958,"dau_7d_avg":2949.0},{"activity_date":"2026-09-10","dau":2979,"dau_7d_avg":2968.0},{"activity_date":"2026-09-11","dau":2992,"dau_7d_avg":2975.0},{"activity_date":"2026-09-12","dau":2988,"dau_7d_avg":2982.0},{"activity_date":"2026-09-13","dau":3001,"dau_7d_avg":2975.0},{"activity_date":"2026-09-14","dau":3056,"dau_7d_avg":2990.0},{"activity_date":"2026-09-15","dau":3082,"dau_7d_avg":3008.0},{"activity_date":"2026-09-16","dau":3035,"dau_7d_avg":3019.0},{"activity_date":"2026-09-17","dau":3069,"dau_7d_avg":3032.0},{"activity_date":"2026-09-18","dau":3089,"dau_7d_avg":3046.0},{"activity_date":"2026-09-19","dau":3101,"dau_7d_avg":3062.0},{"activity_date":"2026-09-20","dau":3170,"dau_7d_avg":3086.0},{"activity_date":"2026-09-21","dau":3177,"dau_7d_avg":3103.0},{"activity_date":"2026-09-22","dau":3185,"dau_7d_avg":3118.0},{"activity_date":"2026-09-23","dau":3185,"dau_7d_avg":3139.0},{"activity_date":"2026-09-24","dau":3157,"dau_7d_avg":3152.0},{"activity_date":"2026-09-25","dau":3215,"dau_7d_avg":3170.0},{"activity_date":"2026-09-26","dau":3210,"dau_7d_avg":3186.0},{"activity_date":"2026-09-27","dau":3241,"dau_7d_avg":3196.0},{"activity_date":"2026-09-28","dau":3207,"dau_7d_avg":3200.0},{"activity_date":"2026-09-29","dau":3288,"dau_7d_avg":3215.0},{"activity_date":"2026-09-30","dau":3266,"dau_7d_avg":3226.0},{"activity_date":"2026-10-01","dau":3263,"dau_7d_avg":3241.0},{"activity_date":"2026-10-02","dau":3264,"dau_7d_avg":3248.0},{"activity_date":"2026-10-03","dau":3323,"dau_7d_avg":3265.0},{"activity_date":"2026-10-04","dau":3366,"dau_7d_avg":3282.0},{"activity_date":"2026-10-05","dau":3387,"dau_7d_avg":3308.0},{"activity_date":"2026-10-06","dau":3351,"dau_7d_avg":3317.0},{"activity_date":"2026-10-07","dau":3403,"dau_7d_avg":3337.0},{"activity_date":"2026-10-08","dau":3372,"dau_7d_avg":3352.0},{"activity_date":"2026-10-09","dau":3416,"dau_7d_avg":3374.0},{"activity_date":"2026-10-10","dau":3473,"dau_7d_avg":3395.0},{"activity_date":"2026-10-11","dau":3467,"dau_7d_avg":3410.0},{"activity_date":"2026-10-12","dau":3434,"dau_7d_avg":3417.0},{"activity_date":"2026-10-13","dau":3483,"dau_7d_avg":3435.0},{"activity_date":"2026-10-14","dau":3511,"dau_7d_avg":3451.0},{"activity_date":"2026-10-15","dau":3526,"dau_7d_avg":3473.0},{"activity_date":"2026-10-16","dau":3516,"dau_7d_avg":3487.0},{"activity_date":"2026-10-17","dau":3717,"dau_7d_avg":3522.0},{"activity_date":"2026-10-18","dau":3805,"dau_7d_avg":3570.0},{"activity_date":"2026-10-19","dau":3712,"dau_7d_avg":3610.0},{"activity_date":"2026-10-20","dau":3779,"dau_7d_avg":3652.0},{"activity_date":"2026-10-21","dau":3828,"dau_7d_avg":3698.0},{"activity_date":"2026-10-22","dau":3838,"dau_7d_avg":3742.0},{"activity_date":"2026-10-23","dau":3938,"dau_7d_avg":3802.0},{"activity_date":"2026-10-24","dau":4096,"dau_7d_avg":3857.0},{"activity_date":"2026-10-25","dau":4120,"dau_7d_avg":3902.0},{"activity_date":"2026-10-26","dau":4103,"dau_7d_avg":3957.0},{"activity_date":"2026-10-27","dau":4139,"dau_7d_avg":4009.0},{"activity_date":"2026-10-28","dau":4181,"dau_7d_avg":4059.0},{"activity_date":"2026-10-29","dau":4141,"dau_7d_avg":4103.0},{"activity_date":"2026-10-30","dau":4292,"dau_7d_avg":4153.0},{"activity_date":"2026-10-31","dau":4380,"dau_7d_avg":4194.0},{"activity_date":"2026-11-01","dau":4487,"dau_7d_avg":4246.0},{"activity_date":"2026-11-02","dau":4338,"dau_7d_avg":4280.0},{"activity_date":"2026-11-03","dau":4418,"dau_7d_avg":4320.0},{"activity_date":"2026-11-04","dau":4494,"dau_7d_avg":4364.0},{"activity_date":"2026-11-05","dau":4431,"dau_7d_avg":4406.0},{"activity_date":"2026-11-06","dau":4489,"dau_7d_avg":4434.0},{"activity_date":"2026-11-07","dau":4617,"dau_7d_avg":4468.0},{"activity_date":"2026-11-08","dau":4684,"dau_7d_avg":4496.0},{"activity_date":"2026-11-09","dau":4619,"dau_7d_avg":4536.0},{"activity_date":"2026-11-10","dau":4654,"dau_7d_avg":4570.0},{"activity_date":"2026-11-11","dau":4669,"dau_7d_avg":4595.0},{"activity_date":"2026-11-12","dau":4683,"dau_7d_avg":4631.0},{"activity_date":"2026-11-13","dau":4677,"dau_7d_avg":4658.0},{"activity_date":"2026-11-14","dau":4681,"dau_7d_avg":4667.0},{"activity_date":"2026-11-15","dau":4640,"dau_7d_avg":4660.0},{"activity_date":"2026-11-16","dau":4675,"dau_7d_avg":4668.0},{"activity_date":"2026-11-17","dau":4675,"dau_7d_avg":4671.0},{"activity_date":"2026-11-18","dau":4564,"dau_7d_avg":4656.0},{"activity_date":"2026-11-19","dau":4663,"dau_7d_avg":4654.0},{"activity_date":"2026-11-20","dau":4547,"dau_7d_avg":4635.0},{"activity_date":"2026-11-21","dau":4606,"dau_7d_avg":4624.0},{"activity_date":"2026-11-22","dau":4670,"dau_7d_avg":4629.0},{"activity_date":"2026-11-23","dau":4611,"dau_7d_avg":4619.0},{"activity_date":"2026-11-24","dau":4603,"dau_7d_avg":4609.0},{"activity_date":"2026-11-25","dau":4618,"dau_7d_avg":4617.0},{"activity_date":"2026-11-26","dau":4542,"dau_7d_avg":4600.0},{"activity_date":"2026-11-27","dau":4574,"dau_7d_avg":4603.0}],"08_subscription_drivers":[{"dimension":"Age band","segment":"21-24","registered_users":6391,"payers":420,"paid_conversion_pct":6.57},{"dimension":"Age band","segment":"25-29","registered_users":16124,"payers":1374,"paid_conversion_pct":8.52},{"dimension":"Age band","segment":"30-34","registered_users":12579,"payers":1188,"paid_conversion_pct":9.44},{"dimension":"Age band","segment":"35+","registered_users":2906,"payers":380,"paid_conversion_pct":13.08},{"dimension":"Device","segment":"iOS","registered_users":11469,"payers":1363,"paid_conversion_pct":11.88},{"dimension":"Device","segment":"Android","registered_users":27157,"payers":2048,"paid_conversion_pct":7.54},{"dimension":"First-week matches","segment":"0","registered_users":8244,"payers":96,"paid_conversion_pct":1.16},{"dimension":"First-week matches","segment":"1-2","registered_users":9804,"payers":270,"paid_conversion_pct":2.75},{"dimension":"First-week matches","segment":"3-5","registered_users":8110,"payers":423,"paid_conversion_pct":5.22},{"dimension":"First-week matches","segment":"6-10","registered_users":6027,"payers":730,"paid_conversion_pct":12.11},{"dimension":"First-week matches","segment":"11+","registered_users":6441,"payers":1892,"paid_conversion_pct":29.37},{"dimension":"Gender","segment":"Male","registered_users":26355,"payers":2498,"paid_conversion_pct":9.48},{"dimension":"Gender","segment":"Female","registered_users":11866,"payers":891,"paid_conversion_pct":7.51},{"dimension":"Gender","segment":"Non-binary","registered_users":405,"payers":22,"paid_conversion_pct":5.43},{"dimension":"Profile","segment":"Completed + photo verified","registered_users":16594,"payers":2118,"paid_conversion_pct":12.76},{"dimension":"Profile","segment":"Completed, not verified","registered_users":13248,"payers":1134,"paid_conversion_pct":8.56},{"dimension":"Profile","segment":"Incomplete","registered_users":8784,"payers":159,"paid_conversion_pct":1.81}],"09_churn_analysis":[{"dimension":"Channel","segment":"Others","users":3037,"churned_users":2768,"churn_rate_pct":91.1,"vs_dimension_avg_pp":4.0},{"dimension":"Channel","segment":"Instagram","users":9378,"churned_users":8324,"churn_rate_pct":88.8,"vs_dimension_avg_pp":1.6},{"dimension":"Channel","segment":"Google","users":7110,"churned_users":6115,"churn_rate_pct":86.0,"vs_dimension_avg_pp":-1.1},{"dimension":"Channel","segment":"Organic","users":6208,"churned_users":5319,"churn_rate_pct":85.7,"vs_dimension_avg_pp":-1.4},{"dimension":"Channel","segment":"Referral","users":3981,"churned_users":3360,"churn_rate_pct":84.4,"vs_dimension_avg_pp":-2.7},{"dimension":"Device","segment":"Android","users":20882,"churned_users":18334,"churn_rate_pct":87.8,"vs_dimension_avg_pp":0.7},{"dimension":"Device","segment":"iOS","users":8832,"churned_users":7552,"churn_rate_pct":85.5,"vs_dimension_avg_pp":-1.6},{"dimension":"Gender","segment":"Non-binary","users":323,"churned_users":285,"churn_rate_pct":88.2,"vs_dimension_avg_pp":1.1},{"dimension":"Gender","segment":"Female","users":9073,"churned_users":7923,"churn_rate_pct":87.3,"vs_dimension_avg_pp":0.2},{"dimension":"Gender","segment":"Male","users":20318,"churned_users":17678,"churn_rate_pct":87.0,"vs_dimension_avg_pp":-0.1},{"dimension":"Lifetime matches","segment":"No matches","users":4624,"churned_users":4600,"churn_rate_pct":99.5,"vs_dimension_avg_pp":12.4},{"dimension":"Lifetime matches","segment":"1-5 matches","users":8634,"churned_users":8425,"churn_rate_pct":97.6,"vs_dimension_avg_pp":10.5},{"dimension":"Lifetime matches","segment":"6+ matches","users":16456,"churned_users":12861,"churn_rate_pct":78.2,"vs_dimension_avg_pp":-9.0},{"dimension":"Plan","segment":"Free","users":27077,"churned_users":24569,"churn_rate_pct":90.7,"vs_dimension_avg_pp":3.6},{"dimension":"Plan","segment":"Paid","users":2637,"churned_users":1317,"churn_rate_pct":49.9,"vs_dimension_avg_pp":-37.2},{"dimension":"Profile","segment":"Incomplete","users":6750,"churned_users":6539,"churn_rate_pct":96.9,"vs_dimension_avg_pp":9.8},{"dimension":"Profile","segment":"Completed","users":10211,"churned_users":8805,"churn_rate_pct":86.2,"vs_dimension_avg_pp":-0.9},{"dimension":"Profile","segment":"Verified","users":12753,"churned_users":10542,"churn_rate_pct":82.7,"vs_dimension_avg_pp":-4.5}],"10_geo_analysis":[{"city":"Bangalore","installs":8444,"avg_active_days":10.1,"matches_per_active_day":2.12,"paid_conversion_pct":7.4,"arpu_inr":155.1,"revenue_inr":1309555.0,"engagement_rank":4},{"city":"Delhi NCR","installs":7401,"avg_active_days":10.3,"matches_per_active_day":2.14,"paid_conversion_pct":7.61,"arpu_inr":164.3,"revenue_inr":1216248.0,"engagement_rank":2},{"city":"Mumbai","installs":6886,"avg_active_days":10.1,"matches_per_active_day":2.21,"paid_conversion_pct":7.86,"arpu_inr":156.5,"revenue_inr":1077751.0,"engagement_rank":5},{"city":"Hyderabad","installs":4928,"avg_active_days":10.4,"matches_per_active_day":2.17,"paid_conversion_pct":8.18,"arpu_inr":169.9,"revenue_inr":837049.0,"engagement_rank":1},{"city":"Pune","installs":4002,"avg_active_days":9.8,"matches_per_active_day":2.1,"paid_conversion_pct":6.82,"arpu_inr":147.8,"revenue_inr":591405.0,"engagement_rank":7},{"city":"Chennai","installs":3939,"avg_active_days":9.8,"matches_per_active_day":2.06,"paid_conversion_pct":7.08,"arpu_inr":146.8,"revenue_inr":578326.0,"engagement_rank":6},{"city":"Kolkata","installs":2941,"avg_active_days":10.2,"matches_per_active_day":2.0,"paid_conversion_pct":7.62,"arpu_inr":168.4,"revenue_inr":495172.0,"engagement_rank":3},{"city":"Ahmedabad","installs":2479,"avg_active_days":9.6,"matches_per_active_day":1.52,"paid_conversion_pct":4.36,"arpu_inr":93.0,"revenue_inr":230566.0,"engagement_rank":8},{"city":"Kochi","installs":2248,"avg_active_days":9.1,"matches_per_active_day":1.62,"paid_conversion_pct":4.76,"arpu_inr":98.5,"revenue_inr":221452.0,"engagement_rank":12},{"city":"Lucknow","installs":1788,"avg_active_days":9.3,"matches_per_active_day":1.49,"paid_conversion_pct":4.31,"arpu_inr":100.6,"revenue_inr":179886.0,"engagement_rank":11},{"city":"Jaipur","installs":1988,"avg_active_days":8.7,"matches_per_active_day":1.51,"paid_conversion_pct":3.97,"arpu_inr":84.0,"revenue_inr":166990.0,"engagement_rank":13},{"city":"Indore","installs":1476,"avg_active_days":9.5,"matches_per_active_day":1.53,"paid_conversion_pct":5.01,"arpu_inr":103.4,"revenue_inr":152600.0,"engagement_rank":9},{"city":"Chandigarh","installs":1480,"avg_active_days":9.4,"matches_per_active_day":1.54,"paid_conversion_pct":3.92,"arpu_inr":78.3,"revenue_inr":115927.0,"engagement_rank":10}],"11_revenue_by_plan":[{"plan":"1 Month","subscriptions":3056,"revenue_inr":3052944.0,"revenue_share_pct":42.6,"renewal_rate_pct":51.2,"currently_active":780},{"plan":"3 Months","subscriptions":1183,"revenue_inr":2601417.0,"revenue_share_pct":36.3,"renewal_rate_pct":22.9,"currently_active":763},{"plan":"6 Months","subscriptions":434,"revenue_inr":1518566.0,"revenue_share_pct":21.2,"renewal_rate_pct":null,"currently_active":434}],"12_revenue_monthly":[{"month":"2026-06-01","new_subscriber_revenue_inr":577649.0,"renewal_revenue_inr":null,"total_revenue_inr":577649.0,"new_payers":351},{"month":"2026-07-01","new_subscriber_revenue_inr":788133.0,"renewal_revenue_inr":129870.0,"total_revenue_inr":918003.0,"new_payers":467},{"month":"2026-08-01","new_subscriber_revenue_inr":951258.0,"renewal_revenue_inr":216783.0,"total_revenue_inr":1168041.0,"new_payers":542},{"month":"2026-09-01","new_subscriber_revenue_inr":931356.0,"renewal_revenue_inr":272349.0,"total_revenue_inr":1203705.0,"new_payers":544},{"month":"2026-10-01","new_subscriber_revenue_inr":1222468.0,"renewal_revenue_inr":360681.0,"total_revenue_inr":1583149.0,"new_payers":732},{"month":"2026-11-01","new_subscriber_revenue_inr":1326125.0,"renewal_revenue_inr":396255.0,"total_revenue_inr":1722380.0,"new_payers":775}],"13_monthly_acquisition":[{"month":"2026-06-01","installs":5736,"registrations":4378,"payers":399,"paid_conversion_pct":6.96,"organic_share_pct":19.7},{"month":"2026-07-01","installs":6840,"registrations":5321,"payers":468,"paid_conversion_pct":6.84,"organic_share_pct":19.7},{"month":"2026-08-01","installs":7623,"registrations":5931,"payers":547,"paid_conversion_pct":7.18,"organic_share_pct":20.5},{"month":"2026-09-01","installs":8231,"registrations":6346,"payers":542,"paid_conversion_pct":6.58,"organic_share_pct":20.3},{"month":"2026-10-01","installs":11426,"registrations":8804,"payers":761,"paid_conversion_pct":6.66,"organic_share_pct":19.9},{"month":"2026-11-01","installs":10144,"registrations":7846,"payers":694,"paid_conversion_pct":6.84,"organic_share_pct":20.3}]};
+const TIER1 = new Set(["Bangalore","Delhi NCR","Mumbai","Hyderabad","Pune","Chennai","Kolkata"]);
+const NS = "http://www.w3.org/2000/svg";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mon = s => MON[+s.slice(5,7) - 1];
+const int = v => Math.round(v).toLocaleString("en-IN");
+const pct = (v, d=1) => v == null ? "–" : v.toFixed(d) + "%";
+const inr = v => "₹" + Math.round(v).toLocaleString("en-IN");
+const lakh = v => "₹" + (v / 1e5).toFixed(1) + " L";
+const x2 = v => v == null ? "–" : v.toFixed(2) + "×";
+
+// ---------- tooltip ----------
+const tip = document.getElementById("tip");
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect(), p = 14;
+  let x = ev.clientX + p, y = ev.clientY + p;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - p;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - p;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, cls, anchor="start", extra={}) {
+  const t = el("text", { x, y, class: cls, "text-anchor": anchor, "dominant-baseline": "middle", ...extra }, parent);
+  t.textContent = s; return t;
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+function scaleTop(max, n=4) { const s = niceStep(max / n); return { top: Math.ceil(max / s) * s, step: s }; }
+const measure = (() => { const c = document.createElement("canvas").getContext("2d");
+  return (s, size=12) => { c.font = `${size}px system-ui, -apple-system, Segoe UI, sans-serif`; return c.measureText(s).width; }; })();
+
+// data table under every chart (accessible alternative + relief for low-contrast hues)
+function dataTable(host, cols, rows) {
+  const d = document.createElement("details");
+  d.innerHTML = `<summary>View data</summary><div class="tbl"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  host.after(d);
+}
+
+// ---------- horizontal bars ----------
+function hbar(host, rows, o) {
+  host.innerHTML = "";
+  const W = host.clientWidth, rowH = o.rowH || 30, bh = Math.min(18, rowH - 10);
+  const labelW = Math.min(W * 0.42, Math.max(...rows.map(r => measure(r.label))) + 12);
+  const valW = Math.max(...rows.map(r => measure(o.valLabel(r)))) + 10;
+  const x0 = labelW, x1 = W - valW - 4, H = rows.length * rowH + 22;
+  const max = o.max || scaleTop(Math.max(...rows.map(r => r.value), o.ref || 0) * 1.02).top;
+  const sx = v => x0 + (x1 - x0) * v / max;
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.aria }, host);
+  const { step } = scaleTop(max);
+  for (let t = 0; t <= max + 1e-9; t += step) {
+    el("line", { x1: sx(t), x2: sx(t), y1: 0, y2: H - 20, stroke: t === 0 ? css("--axis") : css("--grid"), "stroke-width": 1 }, svg);
+    txt(svg, sx(t), H - 8, o.tick ? o.tick(t) : t, "tick", "middle");
+  }
+  if (o.ref != null) {
+    el("line", { x1: sx(o.ref), x2: sx(o.ref), y1: 0, y2: H - 20, stroke: css("--ink-2"), "stroke-width": 1.5 }, svg);
+  }
+  rows.forEach((r, i) => {
+    const yc = i * rowH + rowH / 2, y = yc - bh / 2, xe = Math.max(sx(r.value), x0);
+    txt(svg, labelW - 10, yc, r.label, "lab", "end");
+    const w = xe - x0, rad = Math.min(4, w);
+    el("path", { d: `M${x0},${y}H${xe - rad}Q${xe},${y} ${xe},${y + rad}V${y + bh - rad}Q${xe},${y + bh} ${xe - rad},${y + bh}H${x0}Z`,
+      fill: r.color || css("--s1") }, svg);
+    txt(svg, xe + 6, yc, o.valLabel(r), "val");
+    const hit = el("rect", { x: 0, y: i * rowH, width: W, height: rowH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => showTip(o.tip(r), e));
+    hit.addEventListener("mouseleave", hideTip);
+  });
+}
+
+// ---------- columns (single or stacked) ----------
+function columns(host, cats, series, o) {
+  host.innerHTML = "";
+  const W = host.clientWidth, H = o.height || 240, padL = 48, padB = 24, padT = 22;
+  const totals = cats.map((_, i) => series.reduce((s, se) => s + (se.values[i] || 0), 0));
+  const { top, step } = scaleTop(Math.max(...totals));
+  const sy = v => H - padB - (H - padB - padT) * v / top;
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.aria }, host);
+  for (let t = 0; t <= top + 1e-9; t += step) {
+    el("line", { x1: padL, x2: W, y1: sy(t), y2: sy(t), stroke: t === 0 ? css("--axis") : css("--grid") }, svg);
+    txt(svg, padL - 8, sy(t), o.tick(t), "tick", "end");
+  }
+  const band = (W - padL) / cats.length, bw = Math.min(24, band * 0.5);
+  cats.forEach((c, i) => {
+    const cx = padL + band * (i + 0.5);
+    txt(svg, cx, H - 9, c, "tick", "middle");
+    let acc = 0;
+    const live = series.filter(se => (se.values[i] || 0) > 0);
+    live.forEach((se, k) => {
+      const v = se.values[i] || 0;
+      const yTop = sy(acc + v), yBot = sy(acc) - (k > 0 ? 2 : 0); // 2px surface gap between segments
+      const isTop = k === live.length - 1, r = isTop ? Math.min(4, yBot - yTop) : 0, xL = cx - bw / 2, xR = cx + bw / 2;
+      el("path", { d: `M${xL},${yBot}V${yTop + r}Q${xL},${yTop} ${xL + r},${yTop}H${xR - r}Q${xR},${yTop} ${xR},${yTop + r}V${yBot}Z`, fill: se.color }, svg);
+      acc += v;
+    });
+    if (o.capLabel) txt(svg, cx, sy(totals[i]) - 10, o.capLabel(i, totals[i]), "val", "middle");
+    const hit = el("rect", { x: cx - band / 2, y: padT - 10, width: band, height: H - padB - padT + 10, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => showTip(o.tip(i), e));
+    hit.addEventListener("mouseleave", hideTip);
+  });
+}
+
+// ---------- lines with crosshair ----------
+function lines(host, xs, series, o) {
+  host.innerHTML = "";
+  const W = host.clientWidth, H = o.height || 240, padL = 48, padR = o.padR ?? 56, padB = 24, padT = 12;
+  const all = series.flatMap(s => s.values).filter(v => v != null);
+  const { top, step } = scaleTop(Math.max(...all) * 1.05);
+  const sx = i => padL + (W - padL - padR) * i / (xs.length - 1);
+  const sy = v => H - padB - (H - padB - padT) * v / top;
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.aria }, host);
+  for (let t = 0; t <= top + 1e-9; t += step) {
+    el("line", { x1: padL, x2: W - padR, y1: sy(t), y2: sy(t), stroke: t === 0 ? css("--axis") : css("--grid") }, svg);
+    txt(svg, padL - 8, sy(t), o.tick(t), "tick", "end");
+  }
+  const every = Math.ceil(xs.length / Math.max(2, Math.floor((W - padL - padR) / 70)));
+  xs.forEach((x, i) => { if (o.xTickAt ? o.xTickAt(i) : i % every === 0) txt(svg, sx(i), H - 9, o.xLabel(x), "tick", "middle"); });
+  series.forEach(s => {
+    const d = s.values.map((v, i) => `${i ? "L" : "M"}${sx(i)},${sy(v)}`).join("");
+    if (s.area) el("path", { d: d + `L${sx(xs.length - 1)},${sy(0)}L${sx(0)},${sy(0)}Z`, fill: s.color, opacity: 0.1 }, svg);
+    el("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  });
+  const main = series[0], li = xs.length - 1;
+  el("circle", { cx: sx(li), cy: sy(main.values[li]), r: 4, fill: main.color, stroke: css("--surface"), "stroke-width": 2 }, svg);
+  txt(svg, sx(li) + 8, sy(main.values[li]), o.fmt(main.values[li]), "val");
+  const cross = el("line", { y1: padT, y2: H - padB, stroke: css("--axis"), visibility: "hidden" }, svg);
+  const dots = series.map(s => el("circle", { r: 4, fill: s.color, stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" }, svg));
+  const hit = el("rect", { x: padL, y: 0, width: W - padL - padR, height: H - padB, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", e => {
+    const bx = svg.getBoundingClientRect().left;
+    const i = Math.max(0, Math.min(li, Math.round((e.clientX - bx - padL) / (W - padL - padR) * li)));
+    cross.setAttribute("x1", sx(i)); cross.setAttribute("x2", sx(i)); cross.setAttribute("visibility", "visible");
+    series.forEach((s, k) => { dots[k].setAttribute("cx", sx(i)); dots[k].setAttribute("cy", sy(s.values[i])); dots[k].setAttribute("visibility", "visible"); });
+    showTip(`<b>${o.tipX(xs[i])}</b><br>` + series.map(s => `<span class="k">${s.name}:</span> ${o.fmt(s.values[i])}`).join("<br>"), e);
+  });
+  hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); });
+}
+
+// ---------- cohort heatmap (sequential blue) ----------
+function heatmap(host, rowsK, colsK, get, o) {
+  host.innerHTML = "";
+  const W = host.clientWidth, labW = 92, cellH = 30, headH = 24, gap = 2;
+  const cw = Math.max(26, (W - labW) / colsK.length);
+  const H = headH + rowsK.length * cellH;
+  const svg = el("svg", { width: Math.max(W, labW + cw * colsK.length), height: H, role: "img", "aria-label": o.aria }, host);
+  const steps = ["--seq-100","--seq-200","--seq-300","--seq-400","--seq-500","--seq-600","--seq-700"];
+  const max = 80;
+  colsK.forEach((c, j) => txt(svg, labW + cw * (j + 0.5), headH / 2, o.colLabel(c), "tick", "middle"));
+  rowsK.forEach((r, i) => {
+    const y = headH + i * cellH;
+    txt(svg, 0, y + cellH / 2, o.rowLabel(r), "lab");
+    colsK.forEach((c, j) => {
+      const v = get(r, c), x = labW + cw * j;
+      if (v == null) return;
+      const k = Math.min(steps.length - 1, Math.floor(v / max * steps.length));
+      el("rect", { x: x + gap / 2, y: y + gap / 2, width: cw - gap, height: cellH - gap, rx: 3, fill: css(steps[k]) }, svg);
+      if (cw >= 34) txt(svg, x + cw / 2, y + cellH / 2, Math.round(v), "tick", "middle", { style: `fill:${k >= 4 ? "#ffffff" : "#0b0b0b"}` });
+      const hit = el("rect", { x, y, width: cw, height: cellH, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", e => showTip(o.tip(r, c, v), e));
+      hit.addEventListener("mouseleave", hideTip);
+    });
+  });
+  host.style.overflowX = "auto";
+}
+
+// ---------- tiles ----------
+function tiles(id, items) {
+  document.getElementById(id).innerHTML = items.map(t =>
+    `<div class="tile${t.hero ? " hero" : ""}"><div class="l">${t.l}</div><div class="v">${t.v}</div>${t.n ? `<div class="n">${t.n}</div>` : ""}</div>`).join("");
+}
+
+// ================= render =================
+const K = D["01_executive_kpis"][0];
+function render() {
+  const s1 = css("--s1"), s2 = css("--s2"), muted = css("--muted");
+  document.querySelectorAll("details").forEach(d => d.remove());
+
+  // ---- overview ----
+  tiles("kpis", [
+    { l: "Revenue to date", v: lakh(K.revenue_inr), n: `from ${lakh(K.marketing_spend_inr)} marketing spend`, hero: true },
+    { l: "Installs", v: int(K.installs), n: `${int(K.registrations)} registered` },
+    { l: "Paid conversion", v: pct(K.paid_conversion_pct, 2), n: `${int(K.paid_subscribers)} paying users` },
+    { l: "Blended CAC", v: inr(K.blended_cac_inr), n: `${inr(K.paid_channel_cac_inr)} on paid channels` },
+    { l: "ROAS", v: x2(K.roas), n: "revenue ÷ spend" },
+    { l: "D30 retention", v: pct(K.d30_retention_pct), n: `D1 ${pct(K.d1_retention_pct)} · D7 ${pct(K.d7_retention_pct)}` },
+  ]);
+  const F = D["02_conversion_funnel"];
+  document.getElementById("i-roas").textContent = x2(K.roas);
+  document.getElementById("i-reg").textContent = int(F[1].users_lost);
+  document.getElementById("i-prof").textContent = int(F[2].users_lost);
+  const fh = document.getElementById("c-funnel");
+  hbar(fh, F.map(r => ({ label: r.stage, value: r.users, r })), {
+    aria: "Conversion funnel", tick: t => t >= 1000 ? t / 1000 + "K" : t,
+    valLabel: r => `${int(r.value)} · ${pct(r.r.pct_of_installs)}`,
+    tip: r => `<b>${r.label}</b><br>${int(r.value)} users<br><span class="k">of installs:</span> ${pct(r.r.pct_of_installs)}` +
+      (r.r.step_conversion_pct != null ? `<br><span class="k">from previous step:</span> ${pct(r.r.step_conversion_pct)}` : ""),
+  });
+  dataTable(fh, [["Stage", r => r.stage], ["Users", r => int(r.users)], ["% of installs", r => pct(r.pct_of_installs)], ["Step conversion", r => pct(r.step_conversion_pct)], ["Lost", r => r.users_lost == null ? "–" : int(r.users_lost)]], F);
+
+  const M = D["13_monthly_acquisition"], ih = document.getElementById("c-installs");
+  columns(ih, M.map(r => mon(r.month)), [{ name: "Installs", values: M.map(r => r.installs), color: s1 }], {
+    aria: "Installs by month", tick: t => t >= 1000 ? t / 1000 + "K" : t, capLabel: (i, v) => int(v),
+    tip: i => `<b>${mon(M[i].month)} 2026</b><br>${int(M[i].installs)} installs<br><span class="k">paid conversion:</span> ${pct(M[i].paid_conversion_pct, 2)}<br><span class="k">organic share:</span> ${pct(M[i].organic_share_pct)}`,
+  });
+  dataTable(ih, [["Month", r => mon(r.month)], ["Installs", r => int(r.installs)], ["Registrations", r => int(r.registrations)], ["Payers", r => int(r.payers)], ["Paid conv.", r => pct(r.paid_conversion_pct, 2)]], M);
+
+  // ---- marketing ----
+  const C = D["03_channel_performance"].filter(r => r.channel !== "Organic").sort((a, b) => b.roas - a.roas);
+  const chTip = r => `<b>${r.channel}</b><br><span class="k">ROAS:</span> ${x2(r.roas)}<br><span class="k">spend:</span> ${lakh(r.spend_inr)} · <span class="k">revenue:</span> ${lakh(r.revenue_inr)}<br><span class="k">CAC:</span> ${inr(r.cac_inr)} · <span class="k">paid conv.:</span> ${pct(r.paid_conversion_pct, 2)}<br><span class="k">D30 retention:</span> ${pct(r.d30_retention_pct)}`;
+  const rc = document.getElementById("c-roas-ch");
+  hbar(rc, C.map(r => ({ label: r.channel, value: r.roas, color: r.roas >= 1 ? s1 : muted, r })), {
+    aria: "ROAS by channel", ref: 1, tick: t => t + "×", valLabel: r => x2(r.value), tip: r => chTip(r.r) });
+  const chCols = [["Channel", r => r.channel], ["Installs", r => int(r.installs)], ["Spend", r => lakh(r.spend_inr)], ["CAC", r => r.cac_inr ? inr(r.cac_inr) : "–"], ["Paid conv.", r => pct(r.paid_conversion_pct, 2)], ["Cost/payer", r => r.cost_per_payer_inr ? inr(r.cost_per_payer_inr) : "–"], ["Revenue", r => lakh(r.revenue_inr)], ["ROAS", r => x2(r.roas)], ["D30", r => pct(r.d30_retention_pct)]];
+  dataTable(rc, chCols, D["03_channel_performance"]);
+  const cp = document.getElementById("c-cpp"), C2 = [...C].sort((a, b) => a.cost_per_payer_inr - b.cost_per_payer_inr);
+  hbar(cp, C2.map(r => ({ label: r.channel, value: r.cost_per_payer_inr, r })), {
+    aria: "Cost per paying user by channel", tick: t => "₹" + (t >= 1000 ? t / 1000 + "K" : t), valLabel: r => inr(r.value), tip: r => chTip(r.r) });
+  dataTable(cp, chCols, C2);
+  const P = [...D["04_campaign_performance"]].sort((a, b) => b.roas - a.roas), pc = document.getElementById("c-roas-camp");
+  hbar(pc, P.map(r => ({ label: r.campaign_name, value: r.roas, color: r.roas >= 1 ? s1 : muted, r })), {
+    aria: "ROAS by campaign", ref: 1, rowH: 26, tick: t => t + "×", valLabel: r => x2(r.value),
+    tip: r => `<b>${r.r.campaign_name}</b> <span class="k">(${r.r.channel})</span><br><span class="k">ROAS:</span> ${x2(r.r.roas)}<br><span class="k">spend:</span> ${lakh(r.r.spend_inr)} · <span class="k">installs:</span> ${int(r.r.installs)}<br><span class="k">CAC:</span> ${inr(r.r.cac_inr)} · <span class="k">cost/payer:</span> ${inr(r.r.cost_per_payer_inr)}<br><span class="k">runs:</span> ${r.r.start_date} → ${r.r.end_date}` });
+  dataTable(pc, [["Campaign", r => r.campaign_name], ["Channel", r => r.channel], ["Spend", r => lakh(r.spend_inr)], ["Installs", r => int(r.installs)], ["CAC", r => inr(r.cac_inr)], ["Payers", r => int(r.payers)], ["Cost/payer", r => inr(r.cost_per_payer_inr)], ["Revenue", r => lakh(r.revenue_inr)], ["ROAS", r => `<span class="${r.roas >= 1 ? "pos" : "neg"}">${x2(r.roas)}</span>`]], P);
+
+  // ---- engagement ----
+  const E = D["06_engagement_monthly"], last = E[E.length - 1];
+  tiles("eng-tiles", [
+    { l: "MAU (Nov)", v: int(last.mau), n: `${int(E[0].mau)} in Jun` },
+    { l: "Average DAU (Nov)", v: int(last.avg_dau), n: `${int(E[0].avg_dau)} in Jun` },
+    { l: "Stickiness (Nov)", v: pct(last.stickiness_dau_mau_pct), n: "DAU ÷ MAU" },
+    { l: "Sessions per active day", v: last.sessions_per_active_day.toFixed(2), n: `${last.minutes_per_active_day} min in app` },
+  ]);
+  document.getElementById("i-stick").textContent = pct(last.stickiness_dau_mau_pct);
+  const A = D["07_daily_active_users"], dh = document.getElementById("c-dau");
+  lines(dh, A.map(r => r.activity_date), [
+    { name: "7-day average", values: A.map(r => r.dau_7d_avg), color: s1, area: true },
+    { name: "Daily", values: A.map(r => r.dau), color: muted, width: 1.5 },
+  ], { aria: "Daily active users", fmt: int, tick: t => t >= 1000 ? t / 1000 + "K" : t,
+       xLabel: d => mon(d), xTickAt: i => A[i].activity_date.endsWith("-01"), tipX: d => `${+d.slice(8)} ${mon(d)} 2026` });
+  dataTable(dh, [["Month", r => mon(r.month)], ["MAU", r => int(r.mau)], ["Avg DAU", r => int(r.avg_dau)], ["Stickiness", r => pct(r.stickiness_dau_mau_pct)], ["Sessions/day", r => r.sessions_per_active_day], ["Matches/day", r => r.matches_per_active_day]], E);
+  const sh = document.getElementById("c-stick");
+  lines(sh, E.map(r => r.month), [{ name: "Stickiness", values: E.map(r => r.stickiness_dau_mau_pct), color: s1, area: true }],
+    { aria: "Stickiness by month", fmt: v => pct(v), tick: t => t + "%", xLabel: mon, tipX: d => mon(d) + " 2026", xTickAt: () => true });
+  dataTable(sh, [["Month", r => mon(r.month)], ["Stickiness", r => pct(r.stickiness_dau_mau_pct)]], E);
+  const G = D["10_geo_analysis"];
+  const cityTip = r => `<b>${r.city}</b> <span class="k">(${TIER1.has(r.city) ? "Tier 1" : "Tier 2"})</span><br><span class="k">installs:</span> ${int(r.installs)}<br><span class="k">matches per active day:</span> ${r.matches_per_active_day}<br><span class="k">avg active days:</span> ${r.avg_active_days}<br><span class="k">paid conv.:</span> ${pct(r.paid_conversion_pct, 2)} · <span class="k">ARPU:</span> ${inr(r.arpu_inr)}`;
+  const cityCols = [["City", r => r.city], ["Tier", r => TIER1.has(r.city) ? "1" : "2"], ["Installs", r => int(r.installs)], ["Active days", r => r.avg_active_days], ["Matches/day", r => r.matches_per_active_day], ["Paid conv.", r => pct(r.paid_conversion_pct, 2)], ["ARPU", r => inr(r.arpu_inr)]];
+  const G1 = [...G].sort((a, b) => b.matches_per_active_day - a.matches_per_active_day), mh = document.getElementById("c-city-match");
+  hbar(mh, G1.map(r => ({ label: r.city, value: r.matches_per_active_day, color: TIER1.has(r.city) ? s1 : s2, r })), {
+    aria: "Matches per active day by city", rowH: 26, tick: t => t.toFixed(1), valLabel: r => r.value.toFixed(2), tip: r => cityTip(r.r) });
+  dataTable(mh, cityCols, G1);
+
+  // ---- retention ----
+  tiles("ret-tiles", [
+    { l: "D1 retention", v: pct(K.d1_retention_pct), n: "active on day 1" },
+    { l: "D7 retention", v: pct(K.d7_retention_pct), n: "active on day 7" },
+    { l: "D30 retention", v: pct(K.d30_retention_pct), n: "active on day 30" },
+  ]);
+  const R = D["05_cohort_retention"];
+  const cohorts = [...new Set(R.filter(r => r.retention_pct != null).map(r => r.cohort_month))], weeks = [...new Set(R.map(r => r.week_number))].sort((a, b) => a - b);
+  const sizes = Object.fromEntries(R.map(r => [r.cohort_month, r.cohort_size]));
+  const cell = Object.fromEntries(R.map(r => [r.cohort_month + "|" + r.week_number, r.retention_pct]));
+  const hh = document.getElementById("c-cohort");
+  heatmap(hh, cohorts, weeks, (r, c) => cell[r + "|" + c], {
+    aria: "Cohort retention heatmap", colLabel: c => "W" + c, rowLabel: r => `${mon(r)} · ${int(sizes[r])}`,
+    tip: (r, c, v) => `<b>${mon(r)} cohort</b> (${int(sizes[r])} installs)<br><span class="k">week ${c}:</span> ${pct(v)} active` });
+  dataTable(hh, [["Cohort", r => mon(r)], ...weeks.map(w => ["W" + w, r => pct(cell[r + "|" + w])])], cohorts);
+
+  segChart("sel-drv", "c-drivers", D["08_subscription_drivers"], "First-week matches", r => r.paid_conversion_pct,
+    r => pct(r.paid_conversion_pct, 1), r => `<b>${r.segment}</b><br>${int(r.registered_users)} registered users<br>${int(r.payers)} paid · ${pct(r.paid_conversion_pct, 2)}`,
+    [["Segment", r => r.segment], ["Registered", r => int(r.registered_users)], ["Payers", r => int(r.payers)], ["Paid conv.", r => pct(r.paid_conversion_pct, 2)]], false);
+  segChart("sel-churn", "c-churn", D["09_churn_analysis"], "Lifetime matches", r => r.churn_rate_pct,
+    r => pct(r.churn_rate_pct), r => `<b>${r.segment}</b><br>${int(r.users)} users · ${int(r.churned_users)} churned<br>${pct(r.churn_rate_pct)} churn (${r.vs_dimension_avg_pp > 0 ? "+" : ""}${r.vs_dimension_avg_pp} pp vs average)`,
+    [["Segment", r => r.segment], ["Users", r => int(r.users)], ["Churned", r => int(r.churned_users)], ["Churn rate", r => pct(r.churn_rate_pct)], ["vs avg", r => `${r.vs_dimension_avg_pp > 0 ? "+" : ""}${r.vs_dimension_avg_pp} pp`]], true);
+
+  // ---- revenue ----
+  const V = D["12_revenue_monthly"], P11 = D["11_revenue_by_plan"];
+  const totalRev = P11.reduce((s, r) => s + r.revenue_inr, 0);
+  tiles("rev-tiles", [
+    { l: "Revenue to date", v: lakh(totalRev), n: `${int(P11.reduce((s, r) => s + r.subscriptions, 0))} subscriptions` },
+    { l: "ARPU", v: inr(K.arpu_inr), n: "per install" },
+    { l: "ARPPU", v: inr(K.arppu_inr), n: "per paying user" },
+    { l: "1-month renewal rate", v: pct(P11.find(r => r.plan === "1 Month").renewal_rate_pct), n: "of plans that reached their renewal date" },
+  ]);
+  document.getElementById("i-renew").textContent = lakh(V[V.length - 1].renewal_revenue_inr || 0);
+  const vh = document.getElementById("c-rev-month");
+  columns(vh, V.map(r => mon(r.month)), [
+    { name: "New subscribers", values: V.map(r => r.new_subscriber_revenue_inr / 1e5), color: s1 },
+    { name: "Renewals", values: V.map(r => (r.renewal_revenue_inr || 0) / 1e5), color: s2 },
+  ], { aria: "Revenue by month", height: 260, tick: t => "₹" + t + "L", capLabel: (i, v) => "₹" + v.toFixed(1) + "L",
+       tip: i => `<b>${mon(V[i].month)} 2026</b><br><span class="k">new subscribers:</span> ${lakh(V[i].new_subscriber_revenue_inr)}<br><span class="k">renewals:</span> ${lakh(V[i].renewal_revenue_inr || 0)}<br><span class="k">total:</span> ${lakh(V[i].total_revenue_inr)}` });
+  dataTable(vh, [["Month", r => mon(r.month)], ["New subscribers", r => lakh(r.new_subscriber_revenue_inr)], ["Renewals", r => lakh(r.renewal_revenue_inr || 0)], ["Total", r => lakh(r.total_revenue_inr)], ["New payers", r => int(r.new_payers)]], V);
+  const ph = document.getElementById("c-plan");
+  hbar(ph, P11.map(r => ({ label: r.plan, value: r.revenue_share_pct, r })), {
+    aria: "Revenue share by plan", max: 50, tick: t => t + "%", valLabel: r => pct(r.value),
+    tip: r => `<b>${r.label}</b><br>${lakh(r.r.revenue_inr)} · ${int(r.r.subscriptions)} subscriptions<br><span class="k">renewal rate:</span> ${r.r.renewal_rate_pct == null ? "not yet observable" : pct(r.r.renewal_rate_pct)}` });
+  dataTable(ph, [["Plan", r => r.plan], ["Subs", r => int(r.subscriptions)], ["Revenue", r => lakh(r.revenue_inr)], ["Share", r => pct(r.revenue_share_pct)], ["Renewal", r => r.renewal_rate_pct == null ? "n/a yet" : pct(r.renewal_rate_pct)]], P11);
+  const G2 = [...G].sort((a, b) => b.arpu_inr - a.arpu_inr), ah = document.getElementById("c-city-arpu");
+  hbar(ah, G2.map(r => ({ label: r.city, value: r.arpu_inr, color: TIER1.has(r.city) ? s1 : s2, r })), {
+    aria: "ARPU by city", rowH: 26, tick: t => "₹" + t, valLabel: r => inr(r.value), tip: r => cityTip(r.r) });
+  dataTable(ah, cityCols, G2);
+}
+
+function segChart(selId, hostId, data, initial, valueOf, valLabel, tipFn, cols, sortDesc) {
+  const sel = document.getElementById(selId), host = document.getElementById(hostId);
+  const dims = [...new Set(data.map(r => r.dimension))];
+  if (!sel.options.length) {
+    sel.innerHTML = dims.map(d => `<option${d === initial ? " selected" : ""}>${d}</option>`).join("");
+    sel.addEventListener("change", () => draw());
+  }
+  function draw() {
+    host.nextElementSibling?.tagName === "DETAILS" && host.nextElementSibling.remove();
+    let rows = data.filter(r => r.dimension === sel.value);
+    if (sortDesc) rows = [...rows].sort((a, b) => valueOf(b) - valueOf(a));
+    hbar(host, rows.map(r => ({ label: r.segment, value: valueOf(r), r })), {
+      aria: host.closest(".card").querySelector("h2").textContent + " by " + sel.value,
+      max: sortDesc ? 100 : undefined, tick: t => t + "%", valLabel: r => valLabel(r.r), tip: r => tipFn(r.r) });
+    dataTable(host, cols, rows);
+  }
+  draw();
+}
+
+// tabs (remembered per viewer)
+const tabs = document.querySelectorAll("nav button");
+function show(p) {
+  tabs.forEach(b => b.setAttribute("aria-selected", b.dataset.p === p));
+  document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === p));
+  try { localStorage.setItem("gl-tab", p); } catch (e) {}
+  history.replaceState(null, "", "#" + p);
+  render();
+}
+tabs.forEach(b => b.addEventListener("click", () => show(b.dataset.p)));
+let start = "overview"; try { start = localStorage.getItem("gl-tab") || start; } catch (e) {}
+if (location.hash.length > 1) start = location.hash.slice(1);
+show(document.getElementById(start) ? start : "overview");
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+addEventListener("load", () => scrollTo(0, 0));
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body>
+</html>

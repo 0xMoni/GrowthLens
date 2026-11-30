@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GrowthLens Dashboard</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10); --wash: #f1f1f1;
+  --s1: #257de0; --s2: #f47230; --muted: #c2c2c2; --good: #006c10; --bad: #c62f30;
+  --seq-100:#cce3fd; --seq-200:#9dc8f7; --seq-300:#6aabf1; --seq-400:#338ced; --seq-500:#2370cd; --seq-600:#1757ac; --seq-700:#0e3d7e;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --wash: #232323;
+    --s1: #338ced; --s2: #e76624; --muted: #555555; --good: #53c556; --bad: #eb6263;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+  --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10); --wash: #232323;
+  --s1: #338ced; --s2: #e76624; --muted: #555555; --good: #53c556; --bad: #eb6263;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+.sub { color: var(--ink-2); margin: 2px 0 0; }
+.badge { font-size: 12px; color: var(--ink-2); border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: var(--surface); }
+nav { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--grid); margin-bottom: 20px; }
+nav button { appearance: none; border: 0; background: none; color: var(--ink-2); font: inherit; font-weight: 550;
+  padding: 10px 12px; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+nav button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+nav button:hover { color: var(--ink); }
+nav button:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid var(--s1); outline-offset: 2px; }
+.page { display: none; } .page.on { display: block; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; min-width: 0; grid-column: span 12; }
+.w6 { grid-column: span 6; } .w4 { grid-column: span 4; } .w8 { grid-column: span 8; }
+@media (max-width: 880px) { .w6, .w4, .w8 { grid-column: span 12; } }
+.card h2 { font-size: 15px; margin: 0; font-weight: 620; }
+.card .desc { color: var(--ink-2); margin: 2px 0 12px; font-size: 13px; }
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); margin-bottom: 16px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.tile .l { color: var(--ink-2); font-size: 13px; }
+.tile .v { font-size: 26px; font-weight: 620; margin-top: 2px; letter-spacing: -0.01em; }
+.tile .n { color: var(--ink-2); font-size: 12px; margin-top: 2px; }
+.tile.hero .v { font-size: 48px; line-height: 1.05; }
+.insight { background: var(--wash); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; }
+.insight h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); font-weight: 600; }
+.insight ul { margin: 0; padding-left: 18px; } .insight li { margin: 3px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--ink-2); font-size: 12px; margin: -4px 0 8px; }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+.legend span.line::before { height: 2px; vertical-align: 3px; border-radius: 1px; width: 14px; }
+.row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.row > div { flex: 1 1 auto; min-width: 0; }
+.row select { flex: none; }
+select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; }
+.chart { width: 100%; position: relative; }
+svg text { font-family: inherit; }
+.tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.lab { fill: var(--ink); font-size: 12px; }
+.val { fill: var(--ink); font-size: 12px; font-variant-numeric: tabular-nums; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+details { margin-top: 10px; } summary { cursor: pointer; color: var(--ink-2); font-size: 12px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+th, td { text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { color: var(--ink-2); font-weight: 550; }
+td.neg { color: var(--bad); } td.pos { color: var(--good); }
+#tip { position: fixed; z-index: 10; pointer-events: none; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); max-width: 260px; }
+#tip b { font-weight: 600; } #tip .k { color: var(--ink-2); }
+footer { color: var(--ink-2); font-size: 12px; margin-top: 28px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>GrowthLens · Dating App Growth Analytics</h1>
+      <p class="sub">Acquisition, funnel, engagement, retention and revenue · installs 1 Jun – 27 Nov 2026</p>
+    </div>
+    <span class="badge">Synthetic data · portfolio project</span>
+  </header>
+  <nav role="tablist" aria-label="Dashboard pages">
+    <button role="tab" data-p="overview" aria-selected="true">Executive overview</button>
+    <button role="tab" data-p="marketing" aria-selected="false">Marketing</button>
+    <button role="tab" data-p="engagement" aria-selected="false">Engagement</button>
+    <button role="tab" data-p="retention" aria-selected="false">Retention &amp; churn</button>
+    <button role="tab" data-p="revenue" aria-selected="false">Revenue</button>
+  </nav>
+
+  <section class="page on" id="overview">
+    <div class="tiles" id="kpis"></div>
+    <div class="insight"><h3>What this means</h3><ul>
+      <li>Marketing pays back overall (ROAS <b id="i-roas"></b>), but the average hides big differences between channels. See the Marketing tab.</li>
+      <li>The two biggest losses happen before a user ever matches: <b id="i-reg"></b> installs never register and <b id="i-prof"></b> more never complete a profile.</li>
+      <li>Matches in the first week are the strongest predictor of paying. See Retention &amp; churn.</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card w6"><h2>Conversion funnel</h2><p class="desc">Users reaching each stage, as a % of installs</p><div class="chart" id="c-funnel"></div></div>
+      <div class="card w6"><h2>Installs by month</h2><p class="desc">November runs to 27 Nov, so it is a partial month</p><div class="chart" id="c-installs"></div></div>
+    </div>
+  </section>
+
+  <section class="page" id="marketing">
+    <div class="insight"><h3>What this means</h3><ul>
+      <li><b>Referral</b> returns about 3× its spend. <b>Others</b> (FB, YouTube, Snap, affiliates) returns only about 0.4×: it loses ~60 paise per rupee.</li>
+      <li>Moving half of the Others budget into referral is worth roughly <b>+₹6.8 L</b>, even assuming referral returns halve at the higher spend.</li>
+      <li>On Google, intent keywords (MarriageMinded 1.57×) beat the broad Android install campaign (0.89×).</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card w6"><h2>ROAS by channel</h2><p class="desc">Revenue to date ÷ spend. Organic has no spend, so it isn't shown.</p><div class="legend"><span style="--c:var(--s1)">At or above break-even (1.0×)</span><span style="--c:var(--muted)">Below break-even</span></div><div class="chart" id="c-roas-ch"></div></div>
+      <div class="card w6"><h2>Cost per paying user by channel</h2><p class="desc">Spend ÷ users who subscribed</p><div class="chart" id="c-cpp"></div></div>
+      <div class="card"><h2>ROAS by campaign</h2><p class="desc">All 15 paid campaigns, ranked</p><div class="legend"><span style="--c:var(--s1)">At or above break-even (1.0×)</span><span style="--c:var(--muted)">Below break-even</span></div><div class="chart" id="c-roas-camp"></div></div>
+    </div>
+  </section>
+
+  <section class="page" id="engagement">
+    <div class="tiles" id="eng-tiles"></div>
+    <div class="insight"><h3>What this means</h3><ul>
+      <li>Daily active users grew about 5× between June and November, and stickiness (DAU ÷ MAU) rose to <b id="i-stick"></b>.</li>
+      <li>Tier-2 cities get about 25% fewer matches per active day than tier-1 cities. That points to too few local users to match with (a liquidity problem), not low demand. Concentrate spend in two cities at a time.</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card"><h2>Daily active users</h2><p class="desc">Daily count, with the 7-day rolling average</p><div class="legend"><span class="line" style="--c:var(--s1)">7-day average</span><span class="line" style="--c:var(--muted)">Daily</span></div><div class="chart" id="c-dau"></div></div>
+      <div class="card w6"><h2>Stickiness by month</h2><p class="desc">Average DAU ÷ MAU</p><div class="chart" id="c-stick"></div></div>
+      <div class="card w6"><h2>Matches per active day by city</h2><p class="desc">How easily users in each city find matches</p><div class="legend"><span style="--c:var(--s1)">Tier 1</span><span style="--c:var(--s2)">Tier 2</span></div><div class="chart" id="c-city-match"></div></div>
+    </div>
+  </section>
+
+  <section class="page" id="retention">
+    <div class="tiles" id="ret-tiles"></div>
+    <div class="insight"><h3>What this means</h3><ul>
+      <li>Users with <b>no matches</b> in week one convert at about 1%. Users with <b>11+</b> convert at about 29%. 21% of registered users get no match in their first week: boost new profiles for 72 hours.</li>
+      <li>Retention is the same across every monthly cohort, so the bigger festive campaigns did not bring in worse users.</li>
+      <li>Paid users churn at about half the rate of free users, so protecting renewals matters.</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card"><h2>Cohort retention</h2><p class="desc">% of each install-month cohort active in each week after install. Blank cells are weeks not yet observed for the whole cohort; the November cohort is too new to show.</p><div class="chart" id="c-cohort"></div></div>
+      <div class="card w6"><div class="row"><div><h2>Paid conversion by segment</h2><p class="desc">% of registered users who subscribed</p></div><select id="sel-drv" aria-label="Segment by"></select></div><div class="chart" id="c-drivers"></div></div>
+      <div class="card w6"><div class="row"><div><h2>Churn rate by segment</h2><p class="desc">Inactive for 14+ days, among registered users who installed 30+ days ago</p></div><select id="sel-churn" aria-label="Segment by"></select></div><div class="chart" id="c-churn"></div></div>
+    </div>
+  </section>
+
+  <section class="page" id="revenue">
+    <div class="tiles" id="rev-tiles"></div>
+    <div class="insight"><h3>What this means</h3><ul>
+      <li>Renewals now bring in about <b id="i-renew"></b> a month and are growing every month.</li>
+      <li>The 1-month plan renews about half the time, which makes renewal the right moment to offer a discounted 3-month plan.</li>
+      <li>Tier-2 ARPU is about 40% below tier 1, which follows directly from the weaker match rates.</li>
+    </ul></div>
+    <div class="grid">
+      <div class="card w8"><h2>Revenue by month</h2><p class="desc">Revenue booked in the month, split into new subscribers and renewals (₹ lakh)</p><div class="legend"><span style="--c:var(--s1)">New subscribers</span><span style="--c:var(--s2)">Renewals</span></div><div class="chart" id="c-rev-month"></div></div>
+      <div class="card w4"><h2>Revenue by plan</h2><p class="desc">Share of revenue to date</p><div class="chart" id="c-plan"></div></div>
+      <div class="card"><h2>ARPU by city</h2><p class="desc">Revenue to date ÷ installs</p><div class="legend"><span style="--c:var(--s1)">Tier 1</span><span style="--c:var(--s2)">Tier 2</span></div><div class="chart" id="c-city-arpu"></div></div>
+    </div>
+  </section>
+
+  <footer>Synthetic data generated for a portfolio project. It does not represent any real company or its users. Every figure comes from the SQL queries in <code>sql/analysis/</code>.</footer>
+</div>
+<div id="tip" hidden></div>
+
+<script>
+const D = /*__DATA__*/;
+const TIER1 = new Set(["Bangalore","Delhi NCR","Mumbai","Hyderabad","Pune","Chennai","Kolkata"]);
+const NS = "http://www.w3.org/2000/svg";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const mon = s => MON[+s.slice(5,7) - 1];
+const int = v => Math.round(v).toLocaleString("en-IN");
+const pct = (v, d=1) => v == null ? "–" : v.toFixed(d) + "%";
+const inr = v => "₹" + Math.round(v).toLocaleString("en-IN");
+const lakh = v => "₹" + (v / 1e5).toFixed(1) + " L";
+const x2 = v => v == null ? "–" : v.toFixed(2) + "×";
+
+// ---------- tooltip ----------
+const tip = document.getElementById("tip");
+function showTip(html, ev) {
+  tip.innerHTML = html; tip.hidden = false;
+  const r = tip.getBoundingClientRect(), p = 14;
+  let x = ev.clientX + p, y = ev.clientY + p;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - p;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - p;
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function txt(parent, x, y, s, cls, anchor="start", extra={}) {
+  const t = el("text", { x, y, class: cls, "text-anchor": anchor, "dominant-baseline": "middle", ...extra }, parent);
+  t.textContent = s; return t;
+}
+function niceStep(raw) {
+  const p = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+function scaleTop(max, n=4) { const s = niceStep(max / n); return { top: Math.ceil(max / s) * s, step: s }; }
+const measure = (() => { const c = document.createElement("canvas").getContext("2d");
+  return (s, size=12) => { c.font = `${size}px system-ui, -apple-system, Segoe UI, sans-serif`; return c.measureText(s).width; }; })();
+
+// data table under every chart (accessible alternative + relief for low-contrast hues)
+function dataTable(host, cols, rows) {
+  const d = document.createElement("details");
+  d.innerHTML = `<summary>View data</summary><div class="tbl"><table><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${
+    rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  host.after(d);
+}
+
+// ---------- horizontal bars ----------
+function hbar(host, rows, o) {
+  host.innerHTML = "";
+  const W = host.clientWidth, rowH = o.rowH || 30, bh = Math.min(18, rowH - 10);
+  const labelW = Math.min(W * 0.42, Math.max(...rows.map(r => measure(r.label))) + 12);
+  const valW = Math.max(...rows.map(r => measure(o.valLabel(r)))) + 10;
+  const x0 = labelW, x1 = W - valW - 4, H = rows.length * rowH + 22;
+  const max = o.max || scaleTop(Math.max(...rows.map(r => r.value), o.ref || 0) * 1.02).top;
+  const sx = v => x0 + (x1 - x0) * v / max;
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.aria }, host);
+  const { step } = scaleTop(max);
+  for (let t = 0; t <= max + 1e-9; t += step) {
+    el("line", { x1: sx(t), x2: sx(t), y1: 0, y2: H - 20, stroke: t === 0 ? css("--axis") : css("--grid"), "stroke-width": 1 }, svg);
+    txt(svg, sx(t), H - 8, o.tick ? o.tick(t) : t, "tick", "middle");
+  }
+  if (o.ref != null) {
+    el("line", { x1: sx(o.ref), x2: sx(o.ref), y1: 0, y2: H - 20, stroke: css("--ink-2"), "stroke-width": 1.5 }, svg);
+  }
+  rows.forEach((r, i) => {
+    const yc = i * rowH + rowH / 2, y = yc - bh / 2, xe = Math.max(sx(r.value), x0);
+    txt(svg, labelW - 10, yc, r.label, "lab", "end");
+    const w = xe - x0, rad = Math.min(4, w);
+    el("path", { d: `M${x0},${y}H${xe - rad}Q${xe},${y} ${xe},${y + rad}V${y + bh - rad}Q${xe},${y + bh} ${xe - rad},${y + bh}H${x0}Z`,
+      fill: r.color || css("--s1") }, svg);
+    txt(svg, xe + 6, yc, o.valLabel(r), "val");
+    const hit = el("rect", { x: 0, y: i * rowH, width: W, height: rowH, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => showTip(o.tip(r), e));
+    hit.addEventListener("mouseleave", hideTip);
+  });
+}
+
+// ---------- columns (single or stacked) ----------
+function columns(host, cats, series, o) {
+  host.innerHTML = "";
+  const W = host.clientWidth, H = o.height || 240, padL = 48, padB = 24, padT = 22;
+  const totals = cats.map((_, i) => series.reduce((s, se) => s + (se.values[i] || 0), 0));
+  const { top, step } = scaleTop(Math.max(...totals));
+  const sy = v => H - padB - (H - padB - padT) * v / top;
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.aria }, host);
+  for (let t = 0; t <= top + 1e-9; t += step) {
+    el("line", { x1: padL, x2: W, y1: sy(t), y2: sy(t), stroke: t === 0 ? css("--axis") : css("--grid") }, svg);
+    txt(svg, padL - 8, sy(t), o.tick(t), "tick", "end");
+  }
+  const band = (W - padL) / cats.length, bw = Math.min(24, band * 0.5);
+  cats.forEach((c, i) => {
+    const cx = padL + band * (i + 0.5);
+    txt(svg, cx, H - 9, c, "tick", "middle");
+    let acc = 0;
+    const live = series.filter(se => (se.values[i] || 0) > 0);
+    live.forEach((se, k) => {
+      const v = se.values[i] || 0;
+      const yTop = sy(acc + v), yBot = sy(acc) - (k > 0 ? 2 : 0); // 2px surface gap between segments
+      const isTop = k === live.length - 1, r = isTop ? Math.min(4, yBot - yTop) : 0, xL = cx - bw / 2, xR = cx + bw / 2;
+      el("path", { d: `M${xL},${yBot}V${yTop + r}Q${xL},${yTop} ${xL + r},${yTop}H${xR - r}Q${xR},${yTop} ${xR},${yTop + r}V${yBot}Z`, fill: se.color }, svg);
+      acc += v;
+    });
+    if (o.capLabel) txt(svg, cx, sy(totals[i]) - 10, o.capLabel(i, totals[i]), "val", "middle");
+    const hit = el("rect", { x: cx - band / 2, y: padT - 10, width: band, height: H - padB - padT + 10, fill: "transparent" }, svg);
+    hit.addEventListener("mousemove", e => showTip(o.tip(i), e));
+    hit.addEventListener("mouseleave", hideTip);
+  });
+}
+
+// ---------- lines with crosshair ----------
+function lines(host, xs, series, o) {
+  host.innerHTML = "";
+  const W = host.clientWidth, H = o.height || 240, padL = 48, padR = o.padR ?? 56, padB = 24, padT = 12;
+  const all = series.flatMap(s => s.values).filter(v => v != null);
+  const { top, step } = scaleTop(Math.max(...all) * 1.05);
+  const sx = i => padL + (W - padL - padR) * i / (xs.length - 1);
+  const sy = v => H - padB - (H - padB - padT) * v / top;
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.aria }, host);
+  for (let t = 0; t <= top + 1e-9; t += step) {
+    el("line", { x1: padL, x2: W - padR, y1: sy(t), y2: sy(t), stroke: t === 0 ? css("--axis") : css("--grid") }, svg);
+    txt(svg, padL - 8, sy(t), o.tick(t), "tick", "end");
+  }
+  const every = Math.ceil(xs.length / Math.max(2, Math.floor((W - padL - padR) / 70)));
+  xs.forEach((x, i) => { if (o.xTickAt ? o.xTickAt(i) : i % every === 0) txt(svg, sx(i), H - 9, o.xLabel(x), "tick", "middle"); });
+  series.forEach(s => {
+    const d = s.values.map((v, i) => `${i ? "L" : "M"}${sx(i)},${sy(v)}`).join("");
+    if (s.area) el("path", { d: d + `L${sx(xs.length - 1)},${sy(0)}L${sx(0)},${sy(0)}Z`, fill: s.color, opacity: 0.1 }, svg);
+    el("path", { d, fill: "none", stroke: s.color, "stroke-width": s.width || 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+  });
+  const main = series[0], li = xs.length - 1;
+  el("circle", { cx: sx(li), cy: sy(main.values[li]), r: 4, fill: main.color, stroke: css("--surface"), "stroke-width": 2 }, svg);
+  txt(svg, sx(li) + 8, sy(main.values[li]), o.fmt(main.values[li]), "val");
+  const cross = el("line", { y1: padT, y2: H - padB, stroke: css("--axis"), visibility: "hidden" }, svg);
+  const dots = series.map(s => el("circle", { r: 4, fill: s.color, stroke: css("--surface"), "stroke-width": 2, visibility: "hidden" }, svg));
+  const hit = el("rect", { x: padL, y: 0, width: W - padL - padR, height: H - padB, fill: "transparent" }, svg);
+  hit.addEventListener("mousemove", e => {
+    const bx = svg.getBoundingClientRect().left;
+    const i = Math.max(0, Math.min(li, Math.round((e.clientX - bx - padL) / (W - padL - padR) * li)));
+    cross.setAttribute("x1", sx(i)); cross.setAttribute("x2", sx(i)); cross.setAttribute("visibility", "visible");
+    series.forEach((s, k) => { dots[k].setAttribute("cx", sx(i)); dots[k].setAttribute("cy", sy(s.values[i])); dots[k].setAttribute("visibility", "visible"); });
+    showTip(`<b>${o.tipX(xs[i])}</b><br>` + series.map(s => `<span class="k">${s.name}:</span> ${o.fmt(s.values[i])}`).join("<br>"), e);
+  });
+  hit.addEventListener("mouseleave", () => { hideTip(); cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); });
+}
+
+// ---------- cohort heatmap (sequential blue) ----------
+function heatmap(host, rowsK, colsK, get, o) {
+  host.innerHTML = "";
+  const W = host.clientWidth, labW = 92, cellH = 30, headH = 24, gap = 2;
+  const cw = Math.max(26, (W - labW) / colsK.length);
+  const H = headH + rowsK.length * cellH;
+  const svg = el("svg", { width: Math.max(W, labW + cw * colsK.length), height: H, role: "img", "aria-label": o.aria }, host);
+  const steps = ["--seq-100","--seq-200","--seq-300","--seq-400","--seq-500","--seq-600","--seq-700"];
+  const max = 80;
+  colsK.forEach((c, j) => txt(svg, labW + cw * (j + 0.5), headH / 2, o.colLabel(c), "tick", "middle"));
+  rowsK.forEach((r, i) => {
+    const y = headH + i * cellH;
+    txt(svg, 0, y + cellH / 2, o.rowLabel(r), "lab");
+    colsK.forEach((c, j) => {
+      const v = get(r, c), x = labW + cw * j;
+      if (v == null) return;
+      const k = Math.min(steps.length - 1, Math.floor(v / max * steps.length));
+      el("rect", { x: x + gap / 2, y: y + gap / 2, width: cw - gap, height: cellH - gap, rx: 3, fill: css(steps[k]) }, svg);
+      if (cw >= 34) txt(svg, x + cw / 2, y + cellH / 2, Math.round(v), "tick", "middle", { style: `fill:${k >= 4 ? "#ffffff" : "#0b0b0b"}` });
+      const hit = el("rect", { x, y, width: cw, height: cellH, fill: "transparent" }, svg);
+      hit.addEventListener("mousemove", e => showTip(o.tip(r, c, v), e));
+      hit.addEventListener("mouseleave", hideTip);
+    });
+  });
+  host.style.overflowX = "auto";
+}
+
+// ---------- tiles ----------
+function tiles(id, items) {
+  document.getElementById(id).innerHTML = items.map(t =>
+    `<div class="tile${t.hero ? " hero" : ""}"><div class="l">${t.l}</div><div class="v">${t.v}</div>${t.n ? `<div class="n">${t.n}</div>` : ""}</div>`).join("");
+}
+
+// ================= render =================
+const K = D["01_executive_kpis"][0];
+function render() {
+  const s1 = css("--s1"), s2 = css("--s2"), muted = css("--muted");
+  document.querySelectorAll("details").forEach(d => d.remove());
+
+  // ---- overview ----
+  tiles("kpis", [
+    { l: "Revenue to date", v: lakh(K.revenue_inr), n: `from ${lakh(K.marketing_spend_inr)} marketing spend`, hero: true },
+    { l: "Installs", v: int(K.installs), n: `${int(K.registrations)} registered` },
+    { l: "Paid conversion", v: pct(K.paid_conversion_pct, 2), n: `${int(K.paid_subscribers)} paying users` },
+    { l: "Blended CAC", v: inr(K.blended_cac_inr), n: `${inr(K.paid_channel_cac_inr)} on paid channels` },
+    { l: "ROAS", v: x2(K.roas), n: "revenue ÷ spend" },
+    { l: "D30 retention", v: pct(K.d30_retention_pct), n: `D1 ${pct(K.d1_retention_pct)} · D7 ${pct(K.d7_retention_pct)}` },
+  ]);
+  const F = D["02_conversion_funnel"];
+  document.getElementById("i-roas").textContent = x2(K.roas);
+  document.getElementById("i-reg").textContent = int(F[1].users_lost);
+  document.getElementById("i-prof").textContent = int(F[2].users_lost);
+  const fh = document.getElementById("c-funnel");
+  hbar(fh, F.map(r => ({ label: r.stage, value: r.users, r })), {
+    aria: "Conversion funnel", tick: t => t >= 1000 ? t / 1000 + "K" : t,
+    valLabel: r => `${int(r.value)} · ${pct(r.r.pct_of_installs)}`,
+    tip: r => `<b>${r.label}</b><br>${int(r.value)} users<br><span class="k">of installs:</span> ${pct(r.r.pct_of_installs)}` +
+      (r.r.step_conversion_pct != null ? `<br><span class="k">from previous step:</span> ${pct(r.r.step_conversion_pct)}` : ""),
+  });
+  dataTable(fh, [["Stage", r => r.stage], ["Users", r => int(r.users)], ["% of installs", r => pct(r.pct_of_installs)], ["Step conversion", r => pct(r.step_conversion_pct)], ["Lost", r => r.users_lost == null ? "–" : int(r.users_lost)]], F);
+
+  const M = D["13_monthly_acquisition"], ih = document.getElementById("c-installs");
+  columns(ih, M.map(r => mon(r.month)), [{ name: "Installs", values: M.map(r => r.installs), color: s1 }], {
+    aria: "Installs by month", tick: t => t >= 1000 ? t / 1000 + "K" : t, capLabel: (i, v) => int(v),
+    tip: i => `<b>${mon(M[i].month)} 2026</b><br>${int(M[i].installs)} installs<br><span class="k">paid conversion:</span> ${pct(M[i].paid_conversion_pct, 2)}<br><span class="k">organic share:</span> ${pct(M[i].organic_share_pct)}`,
+  });
+  dataTable(ih, [["Month", r => mon(r.month)], ["Installs", r => int(r.installs)], ["Registrations", r => int(r.registrations)], ["Payers", r => int(r.payers)], ["Paid conv.", r => pct(r.paid_conversion_pct, 2)]], M);
+
+  // ---- marketing ----
+  const C = D["03_channel_performance"].filter(r => r.channel !== "Organic").sort((a, b) => b.roas - a.roas);
+  const chTip = r => `<b>${r.channel}</b><br><span class="k">ROAS:</span> ${x2(r.roas)}<br><span class="k">spend:</span> ${lakh(r.spend_inr)} · <span class="k">revenue:</span> ${lakh(r.revenue_inr)}<br><span class="k">CAC:</span> ${inr(r.cac_inr)} · <span class="k">paid conv.:</span> ${pct(r.paid_conversion_pct, 2)}<br><span class="k">D30 retention:</span> ${pct(r.d30_retention_pct)}`;
+  const rc = document.getElementById("c-roas-ch");
+  hbar(rc, C.map(r => ({ label: r.channel, value: r.roas, color: r.roas >= 1 ? s1 : muted, r })), {
+    aria: "ROAS by channel", ref: 1, tick: t => t + "×", valLabel: r => x2(r.value), tip: r => chTip(r.r) });
+  const chCols = [["Channel", r => r.channel], ["Installs", r => int(r.installs)], ["Spend", r => lakh(r.spend_inr)], ["CAC", r => r.cac_inr ? inr(r.cac_inr) : "–"], ["Paid conv.", r => pct(r.paid_conversion_pct, 2)], ["Cost/payer", r => r.cost_per_payer_inr ? inr(r.cost_per_payer_inr) : "–"], ["Revenue", r => lakh(r.revenue_inr)], ["ROAS", r => x2(r.roas)], ["D30", r => pct(r.d30_retention_pct)]];
+  dataTable(rc, chCols, D["03_channel_performance"]);
+  const cp = document.getElementById("c-cpp"), C2 = [...C].sort((a, b) => a.cost_per_payer_inr - b.cost_per_payer_inr);
+  hbar(cp, C2.map(r => ({ label: r.channel, value: r.cost_per_payer_inr, r })), {
+    aria: "Cost per paying user by channel", tick: t => "₹" + (t >= 1000 ? t / 1000 + "K" : t), valLabel: r => inr(r.value), tip: r => chTip(r.r) });
+  dataTable(cp, chCols, C2);
+  const P = [...D["04_campaign_performance"]].sort((a, b) => b.roas - a.roas), pc = document.getElementById("c-roas-camp");
+  hbar(pc, P.map(r => ({ label: r.campaign_name, value: r.roas, color: r.roas >= 1 ? s1 : muted, r })), {
+    aria: "ROAS by campaign", ref: 1, rowH: 26, tick: t => t + "×", valLabel: r => x2(r.value),
+    tip: r => `<b>${r.r.campaign_name}</b> <span class="k">(${r.r.channel})</span><br><span class="k">ROAS:</span> ${x2(r.r.roas)}<br><span class="k">spend:</span> ${lakh(r.r.spend_inr)} · <span class="k">installs:</span> ${int(r.r.installs)}<br><span class="k">CAC:</span> ${inr(r.r.cac_inr)} · <span class="k">cost/payer:</span> ${inr(r.r.cost_per_payer_inr)}<br><span class="k">runs:</span> ${r.r.start_date} → ${r.r.end_date}` });
+  dataTable(pc, [["Campaign", r => r.campaign_name], ["Channel", r => r.channel], ["Spend", r => lakh(r.spend_inr)], ["Installs", r => int(r.installs)], ["CAC", r => inr(r.cac_inr)], ["Payers", r => int(r.payers)], ["Cost/payer", r => inr(r.cost_per_payer_inr)], ["Revenue", r => lakh(r.revenue_inr)], ["ROAS", r => `<span class="${r.roas >= 1 ? "pos" : "neg"}">${x2(r.roas)}</span>`]], P);
+
+  // ---- engagement ----
+  const E = D["06_engagement_monthly"], last = E[E.length - 1];
+  tiles("eng-tiles", [
+    { l: "MAU (Nov)", v: int(last.mau), n: `${int(E[0].mau)} in Jun` },
+    { l: "Average DAU (Nov)", v: int(last.avg_dau), n: `${int(E[0].avg_dau)} in Jun` },
+    { l: "Stickiness (Nov)", v: pct(last.stickiness_dau_mau_pct), n: "DAU ÷ MAU" },
+    { l: "Sessions per active day", v: last.sessions_per_active_day.toFixed(2), n: `${last.minutes_per_active_day} min in app` },
+  ]);
+  document.getElementById("i-stick").textContent = pct(last.stickiness_dau_mau_pct);
+  const A = D["07_daily_active_users"], dh = document.getElementById("c-dau");
+  lines(dh, A.map(r => r.activity_date), [
+    { name: "7-day average", values: A.map(r => r.dau_7d_avg), color: s1, area: true },
+    { name: "Daily", values: A.map(r => r.dau), color: muted, width: 1.5 },
+  ], { aria: "Daily active users", fmt: int, tick: t => t >= 1000 ? t / 1000 + "K" : t,
+       xLabel: d => mon(d), xTickAt: i => A[i].activity_date.endsWith("-01"), tipX: d => `${+d.slice(8)} ${mon(d)} 2026` });
+  dataTable(dh, [["Month", r => mon(r.month)], ["MAU", r => int(r.mau)], ["Avg DAU", r => int(r.avg_dau)], ["Stickiness", r => pct(r.stickiness_dau_mau_pct)], ["Sessions/day", r => r.sessions_per_active_day], ["Matches/day", r => r.matches_per_active_day]], E);
+  const sh = document.getElementById("c-stick");
+  lines(sh, E.map(r => r.month), [{ name: "Stickiness", values: E.map(r => r.stickiness_dau_mau_pct), color: s1, area: true }],
+    { aria: "Stickiness by month", fmt: v => pct(v), tick: t => t + "%", xLabel: mon, tipX: d => mon(d) + " 2026", xTickAt: () => true });
+  dataTable(sh, [["Month", r => mon(r.month)], ["Stickiness", r => pct(r.stickiness_dau_mau_pct)]], E);
+  const G = D["10_geo_analysis"];
+  const cityTip = r => `<b>${r.city}</b> <span class="k">(${TIER1.has(r.city) ? "Tier 1" : "Tier 2"})</span><br><span class="k">installs:</span> ${int(r.installs)}<br><span class="k">matches per active day:</span> ${r.matches_per_active_day}<br><span class="k">avg active days:</span> ${r.avg_active_days}<br><span class="k">paid conv.:</span> ${pct(r.paid_conversion_pct, 2)} · <span class="k">ARPU:</span> ${inr(r.arpu_inr)}`;
+  const cityCols = [["City", r => r.city], ["Tier", r => TIER1.has(r.city) ? "1" : "2"], ["Installs", r => int(r.installs)], ["Active days", r => r.avg_active_days], ["Matches/day", r => r.matches_per_active_day], ["Paid conv.", r => pct(r.paid_conversion_pct, 2)], ["ARPU", r => inr(r.arpu_inr)]];
+  const G1 = [...G].sort((a, b) => b.matches_per_active_day - a.matches_per_active_day), mh = document.getElementById("c-city-match");
+  hbar(mh, G1.map(r => ({ label: r.city, value: r.matches_per_active_day, color: TIER1.has(r.city) ? s1 : s2, r })), {
+    aria: "Matches per active day by city", rowH: 26, tick: t => t.toFixed(1), valLabel: r => r.value.toFixed(2), tip: r => cityTip(r.r) });
+  dataTable(mh, cityCols, G1);
+
+  // ---- retention ----
+  tiles("ret-tiles", [
+    { l: "D1 retention", v: pct(K.d1_retention_pct), n: "active on day 1" },
+    { l: "D7 retention", v: pct(K.d7_retention_pct), n: "active on day 7" },
+    { l: "D30 retention", v: pct(K.d30_retention_pct), n: "active on day 30" },
+  ]);
+  const R = D["05_cohort_retention"];
+  const cohorts = [...new Set(R.filter(r => r.retention_pct != null).map(r => r.cohort_month))], weeks = [...new Set(R.map(r => r.week_number))].sort((a, b) => a - b);
+  const sizes = Object.fromEntries(R.map(r => [r.cohort_month, r.cohort_size]));
+  const cell = Object.fromEntries(R.map(r => [r.cohort_month + "|" + r.week_number, r.retention_pct]));
+  const hh = document.getElementById("c-cohort");
+  heatmap(hh, cohorts, weeks, (r, c) => cell[r + "|" + c], {
+    aria: "Cohort retention heatmap", colLabel: c => "W" + c, rowLabel: r => `${mon(r)} · ${int(sizes[r])}`,
+    tip: (r, c, v) => `<b>${mon(r)} cohort</b> (${int(sizes[r])} installs)<br><span class="k">week ${c}:</span> ${pct(v)} active` });
+  dataTable(hh, [["Cohort", r => mon(r)], ...weeks.map(w => ["W" + w, r => pct(cell[r + "|" + w])])], cohorts);
+
+  segChart("sel-drv", "c-drivers", D["08_subscription_drivers"], "First-week matches", r => r.paid_conversion_pct,
+    r => pct(r.paid_conversion_pct, 1), r => `<b>${r.segment}</b><br>${int(r.registered_users)} registered users<br>${int(r.payers)} paid · ${pct(r.paid_conversion_pct, 2)}`,
+    [["Segment", r => r.segment], ["Registered", r => int(r.registered_users)], ["Payers", r => int(r.payers)], ["Paid conv.", r => pct(r.paid_conversion_pct, 2)]], false);
+  segChart("sel-churn", "c-churn", D["09_churn_analysis"], "Lifetime matches", r => r.churn_rate_pct,
+    r => pct(r.churn_rate_pct), r => `<b>${r.segment}</b><br>${int(r.users)} users · ${int(r.churned_users)} churned<br>${pct(r.churn_rate_pct)} churn (${r.vs_dimension_avg_pp > 0 ? "+" : ""}${r.vs_dimension_avg_pp} pp vs average)`,
+    [["Segment", r => r.segment], ["Users", r => int(r.users)], ["Churned", r => int(r.churned_users)], ["Churn rate", r => pct(r.churn_rate_pct)], ["vs avg", r => `${r.vs_dimension_avg_pp > 0 ? "+" : ""}${r.vs_dimension_avg_pp} pp`]], true);
+
+  // ---- revenue ----
+  const V = D["12_revenue_monthly"], P11 = D["11_revenue_by_plan"];
+  const totalRev = P11.reduce((s, r) => s + r.revenue_inr, 0);
+  tiles("rev-tiles", [
+    { l: "Revenue to date", v: lakh(totalRev), n: `${int(P11.reduce((s, r) => s + r.subscriptions, 0))} subscriptions` },
+    { l: "ARPU", v: inr(K.arpu_inr), n: "per install" },
+    { l: "ARPPU", v: inr(K.arppu_inr), n: "per paying user" },
+    { l: "1-month renewal rate", v: pct(P11.find(r => r.plan === "1 Month").renewal_rate_pct), n: "of plans that reached their renewal date" },
+  ]);
+  document.getElementById("i-renew").textContent = lakh(V[V.length - 1].renewal_revenue_inr || 0);
+  const vh = document.getElementById("c-rev-month");
+  columns(vh, V.map(r => mon(r.month)), [
+    { name: "New subscribers", values: V.map(r => r.new_subscriber_revenue_inr / 1e5), color: s1 },
+    { name: "Renewals", values: V.map(r => (r.renewal_revenue_inr || 0) / 1e5), color: s2 },
+  ], { aria: "Revenue by month", height: 260, tick: t => "₹" + t + "L", capLabel: (i, v) => "₹" + v.toFixed(1) + "L",
+       tip: i => `<b>${mon(V[i].month)} 2026</b><br><span class="k">new subscribers:</span> ${lakh(V[i].new_subscriber_revenue_inr)}<br><span class="k">renewals:</span> ${lakh(V[i].renewal_revenue_inr || 0)}<br><span class="k">total:</span> ${lakh(V[i].total_revenue_inr)}` });
+  dataTable(vh, [["Month", r => mon(r.month)], ["New subscribers", r => lakh(r.new_subscriber_revenue_inr)], ["Renewals", r => lakh(r.renewal_revenue_inr || 0)], ["Total", r => lakh(r.total_revenue_inr)], ["New payers", r => int(r.new_payers)]], V);
+  const ph = document.getElementById("c-plan");
+  hbar(ph, P11.map(r => ({ label: r.plan, value: r.revenue_share_pct, r })), {
+    aria: "Revenue share by plan", max: 50, tick: t => t + "%", valLabel: r => pct(r.value),
+    tip: r => `<b>${r.label}</b><br>${lakh(r.r.revenue_inr)} · ${int(r.r.subscriptions)} subscriptions<br><span class="k">renewal rate:</span> ${r.r.renewal_rate_pct == null ? "not yet observable" : pct(r.r.renewal_rate_pct)}` });
+  dataTable(ph, [["Plan", r => r.plan], ["Subs", r => int(r.subscriptions)], ["Revenue", r => lakh(r.revenue_inr)], ["Share", r => pct(r.revenue_share_pct)], ["Renewal", r => r.renewal_rate_pct == null ? "n/a yet" : pct(r.renewal_rate_pct)]], P11);
+  const G2 = [...G].sort((a, b) => b.arpu_inr - a.arpu_inr), ah = document.getElementById("c-city-arpu");
+  hbar(ah, G2.map(r => ({ label: r.city, value: r.arpu_inr, color: TIER1.has(r.city) ? s1 : s2, r })), {
+    aria: "ARPU by city", rowH: 26, tick: t => "₹" + t, valLabel: r => inr(r.value), tip: r => cityTip(r.r) });
+  dataTable(ah, cityCols, G2);
+}
+
+function segChart(selId, hostId, data, initial, valueOf, valLabel, tipFn, cols, sortDesc) {
+  const sel = document.getElementById(selId), host = document.getElementById(hostId);
+  const dims = [...new Set(data.map(r => r.dimension))];
+  if (!sel.options.length) {
+    sel.innerHTML = dims.map(d => `<option${d === initial ? " selected" : ""}>${d}</option>`).join("");
+    sel.addEventListener("change", () => draw());
+  }
+  function draw() {
+    host.nextElementSibling?.tagName === "DETAILS" && host.nextElementSibling.remove();
+    let rows = data.filter(r => r.dimension === sel.value);
+    if (sortDesc) rows = [...rows].sort((a, b) => valueOf(b) - valueOf(a));
+    hbar(host, rows.map(r => ({ label: r.segment, value: valueOf(r), r })), {
+      aria: host.closest(".card").querySelector("h2").textContent + " by " + sel.value,
+      max: sortDesc ? 100 : undefined, tick: t => t + "%", valLabel: r => valLabel(r.r), tip: r => tipFn(r.r) });
+    dataTable(host, cols, rows);
+  }
+  draw();
+}
+
+// tabs (remembered per viewer)
+const tabs = document.querySelectorAll("nav button");
+function show(p) {
+  tabs.forEach(b => b.setAttribute("aria-selected", b.dataset.p === p));
+  document.querySelectorAll(".page").forEach(s => s.classList.toggle("on", s.id === p));
+  try { localStorage.setItem("gl-tab", p); } catch (e) {}
+  history.replaceState(null, "", "#" + p);
+  render();
+}
+tabs.forEach(b => b.addEventListener("click", () => show(b.dataset.p)));
+let start = "overview"; try { start = localStorage.getItem("gl-tab") || start; } catch (e) {}
+if (location.hash.length > 1) start = location.hash.slice(1);
+show(document.getElementById(start) ? start : "overview");
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+addEventListener("load", () => scrollTo(0, 0));
+let rt; addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+</script>
+</body>
+</html>
