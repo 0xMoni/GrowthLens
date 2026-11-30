@@ -1,0 +1,138 @@
+// =====================================================================
+// GrowthLens - all DAX for the Power BI model, in the order to create it.
+// Copy each block into Power BI Desktop as described in the header line.
+// =====================================================================
+
+
+// ---------- 1. CALCULATED TABLE  (Modeling > New table) ----------
+Date =
+ADDCOLUMNS (
+    CALENDAR ( DATE ( 2026, 6, 1 ), DATE ( 2026, 11, 30 ) ),
+    "Month", FORMAT ( [Date], "MMM yyyy" ),
+    "MonthNo", MONTH ( [Date] ),
+    "Weekday", FORMAT ( [Date], "ddd" ),
+    "IsWeekend", WEEKDAY ( [Date], 2 ) > 5
+)
+// Then: Table tools > Mark as date table (column: Date); sort Month by MonthNo.
+
+
+// ---------- 2. CALCULATED COLUMNS on table `users`  (select users > New column) ----------
+Days Since Install = DATEDIFF ( users[install_date], DATE ( 2026, 11, 27 ), DAY )
+
+First Week Matches =
+VAR inst = users[install_date]
+RETURN
+    CALCULATE (
+        SUM ( user_activity[matches] ),
+        FILTER ( RELATEDTABLE ( user_activity ), user_activity[activity_date] - inst <= 6 )
+    ) + 0
+
+First Week Match Band =
+SWITCH ( TRUE (),
+    users[First Week Matches] = 0, "0",
+    users[First Week Matches] <= 2, "1-2",
+    users[First Week Matches] <= 5, "3-5",
+    users[First Week Matches] <= 10, "6-10",
+    "11+" )
+
+Match Band Sort =
+SWITCH ( users[First Week Match Band], "0", 1, "1-2", 2, "3-5", 3, "6-10", 4, 5 )
+// Then: select First Week Match Band > Column tools > Sort by column > Match Band Sort
+
+Is Payer = IF ( COUNTROWS ( RELATEDTABLE ( subscriptions ) ) > 0, 1, 0 )
+
+City Tier =
+IF ( users[city] IN { "Bangalore", "Delhi NCR", "Mumbai", "Hyderabad", "Pune", "Chennai", "Kolkata" },
+     "Tier 1", "Tier 2" )
+
+Profile Status =
+SWITCH ( TRUE (),
+    users[photo_verified], "Completed + verified",
+    NOT ISBLANK ( users[profile_completed_date] ), "Completed, not verified",
+    "Incomplete" )
+
+Active D1 =
+VAR d = users[install_date] + 1
+RETURN IF ( COUNTROWS ( FILTER ( RELATEDTABLE ( user_activity ), user_activity[activity_date] = d ) ) > 0, 1, 0 )
+
+Active D7 =
+VAR d = users[install_date] + 7
+RETURN IF ( COUNTROWS ( FILTER ( RELATEDTABLE ( user_activity ), user_activity[activity_date] = d ) ) > 0, 1, 0 )
+
+Active D30 =
+VAR d = users[install_date] + 30
+RETURN IF ( COUNTROWS ( FILTER ( RELATEDTABLE ( user_activity ), user_activity[activity_date] = d ) ) > 0, 1, 0 )
+
+
+// ---------- 3. MEASURES  (Home > Enter data > name the table "_Measures" > Load;
+//                          then select _Measures > New measure, one at a time) ----------
+
+// Acquisition & funnel
+Installs = COUNTROWS ( users )
+Registrations = CALCULATE ( [Installs], NOT ISBLANK ( users[registered_date] ) )
+Profiles Completed = CALCULATE ( [Installs], NOT ISBLANK ( users[profile_completed_date] ) )
+Paid Subscribers = CALCULATE ( [Installs], users[Is Payer] = 1 )
+Paid Conversion % = DIVIDE ( [Paid Subscribers], [Installs] )
+
+// Marketing  (put campaigns[channel] / campaigns[campaign_name] on axes and slicers, not users[channel])
+Spend = SUM ( campaigns[spend_inr] )
+CAC = DIVIDE ( [Spend], [Installs] )
+Paid CAC = DIVIDE ( [Spend], CALCULATE ( [Installs], campaigns[channel] <> "Organic" ) )
+Cost per Payer = DIVIDE ( [Spend], [Paid Subscribers] )
+ROAS = DIVIDE ( [Revenue], [Spend] )
+
+// Revenue
+Revenue = SUM ( subscriptions[amount_inr] )
+Revenue (by booking date) =
+CALCULATE (
+    [Revenue],
+    USERELATIONSHIP ( subscriptions[start_date], 'Date'[Date] ),
+    CROSSFILTER ( users[install_date], 'Date'[Date], NONE )
+)
+ARPU = DIVIDE ( [Revenue], [Installs] )
+ARPPU = DIVIDE ( [Revenue], [Paid Subscribers] )
+
+// Retention - only cohorts old enough to have reached day N
+D1 Retention % =
+DIVIDE ( CALCULATE ( SUM ( users[Active D1] ), users[Days Since Install] >= 1 ),
+         CALCULATE ( [Installs], users[Days Since Install] >= 1 ) )
+D7 Retention % =
+DIVIDE ( CALCULATE ( SUM ( users[Active D7] ), users[Days Since Install] >= 7 ),
+         CALCULATE ( [Installs], users[Days Since Install] >= 7 ) )
+D30 Retention % =
+DIVIDE ( CALCULATE ( SUM ( users[Active D30] ), users[Days Since Install] >= 30 ),
+         CALCULATE ( [Installs], users[Days Since Install] >= 30 ) )
+
+// Engagement - by activity date
+DAU =
+AVERAGEX (
+    VALUES ( 'Date'[Date] ),
+    CALCULATE (
+        DISTINCTCOUNT ( user_activity[user_id] ),
+        USERELATIONSHIP ( user_activity[activity_date], 'Date'[Date] ),
+        CROSSFILTER ( users[install_date], 'Date'[Date], NONE )
+    )
+)
+MAU =
+CALCULATE (
+    DISTINCTCOUNT ( user_activity[user_id] ),
+    USERELATIONSHIP ( user_activity[activity_date], 'Date'[Date] ),
+    CROSSFILTER ( users[install_date], 'Date'[Date], NONE )
+)
+Stickiness % = DIVIDE ( [DAU], [MAU] )
+Sessions per Active Day =
+CALCULATE (
+    DIVIDE ( SUM ( user_activity[sessions] ), COUNTROWS ( user_activity ) ),
+    USERELATIONSHIP ( user_activity[activity_date], 'Date'[Date] ),
+    CROSSFILTER ( users[install_date], 'Date'[Date], NONE )
+)
+
+// Month-over-month change for KPI cards
+Installs MoM % =
+VAR cur = [Installs]
+VAR prev = CALCULATE ( [Installs], DATEADD ( 'Date'[Date], -1, MONTH ) )
+RETURN DIVIDE ( cur - prev, prev )
+
+// ---------- CHECK: with no filters, these must match outputs/01_executive_kpis.csv ----------
+// Installs 50,000 · Paid Conversion % 6.82% · Spend 57,35,100 · ROAS 1.25
+// D1 36.3% · D7 29.2% · D30 14.2%
