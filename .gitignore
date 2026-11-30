@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+.DS_Store
+# generated data is reproducible from the seed: python scripts/generate_data.py
+data/raw/
+data/clean/
+*.pbix.bak
+
+# Power BI kit (rebuilt from data/ + powerbi/)
+GrowthLens_PowerBI_kit.zip
+
+# local tool folders
+.paradev/
