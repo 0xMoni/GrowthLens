@@ -1,0 +1,19 @@
+dimension,segment,users,churned_users,churn_rate_pct,vs_dimension_avg_pp
+Channel,Others,3037,2768,91.1,4.0
+Channel,Instagram,9378,8324,88.8,1.6
+Channel,Google,7110,6115,86.0,-1.1
+Channel,Organic,6208,5319,85.7,-1.4
+Channel,Referral,3981,3360,84.4,-2.7
+Device,Android,20882,18334,87.8,0.7
+Device,iOS,8832,7552,85.5,-1.6
+Gender,Non-binary,323,285,88.2,1.1
+Gender,Female,9073,7923,87.3,0.2
+Gender,Male,20318,17678,87.0,-0.1
+Lifetime matches,No matches,4624,4600,99.5,12.4
+Lifetime matches,1-5 matches,8634,8425,97.6,10.5
+Lifetime matches,6+ matches,16456,12861,78.2,-9.0
+Plan,Free,27077,24569,90.7,3.6
+Plan,Paid,2637,1317,49.9,-37.2
+Profile,Incomplete,6750,6539,96.9,9.8
+Profile,Completed,10211,8805,86.2,-0.9
+Profile,Verified,12753,10542,82.7,-4.5

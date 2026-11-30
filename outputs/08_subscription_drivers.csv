@@ -1,0 +1,18 @@
+dimension,segment,registered_users,payers,paid_conversion_pct
+Age band,21-24,6391,420,6.57
+Age band,25-29,16124,1374,8.52
+Age band,30-34,12579,1188,9.44
+Age band,35+,2906,380,13.08
+Device,iOS,11469,1363,11.88
+Device,Android,27157,2048,7.54
+First-week matches,0,8244,96,1.16
+First-week matches,1-2,9804,270,2.75
+First-week matches,3-5,8110,423,5.22
+First-week matches,6-10,6027,730,12.11
+First-week matches,11+,6441,1892,29.37
+Gender,Male,26355,2498,9.48
+Gender,Female,11866,891,7.51
+Gender,Non-binary,405,22,5.43
+Profile,Completed + photo verified,16594,2118,12.76
+Profile,"Completed, not verified",13248,1134,8.56
+Profile,Incomplete,8784,159,1.81
