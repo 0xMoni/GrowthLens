@@ -8,6 +8,16 @@ I built this project to practise the kind of growth analysis a dating app's mark
 
 **Live dashboard:** https://0xmoni.github.io/GrowthLens/dashboard/ (or open [`dashboard/index.html`](dashboard/index.html) locally). It has 5 tabs (overview, marketing, engagement, retention & churn, revenue) with hover tooltips, a data table under every chart and automatic dark mode. It's a single offline file, so it can be hosted on GitHub Pages as-is.
 
+## Power BI report
+
+Built in the Power BI service on a star schema (users, activity, subscriptions and campaigns around a Date table), with the DAX measures from [`powerbi/measures.dax`](powerbi/measures.dax). The KPI cards match the SQL results in [`outputs/01_executive_kpis.csv`](outputs/01_executive_kpis.csv).
+
+**Executive overview**
+
+![Power BI executive overview](docs/screenshots/powerbi_executive_overview.png)
+
+More pages (marketing, engagement, retention, revenue) are in progress.
+
 ## Headline findings
 
 Full write-up: [`reports/business_recommendations.md`](reports/business_recommendations.md)
